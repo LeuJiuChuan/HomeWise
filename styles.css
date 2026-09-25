@@ -52,3 +52,15 @@ a{color:inherit;text-decoration:none}
 @media(max-width:900px){.start-layout{gap:4%;min-height:650px}.start-intro h1{font-size:clamp(43px,5.5vw,62px);letter-spacing:-3.6px}}
 @media(max-width:700px){.container{width:min(100% - 36px,1180px)}.site-header{height:70px}.header-label{font-size:8px}.start-layout{display:block;min-height:auto;padding-top:64px;padding-bottom:75px}.start-intro h1{font-size:clamp(44px,10vw,64px);letter-spacing:-3px}.start-intro>p{font-size:15px}.query-stage{max-width:560px;margin:32px auto 0;padding:0}.query-card label{padding:26px 22px 0}.field-intro{padding:0 22px}.query-card textarea{width:calc(100% - 44px);margin:0 22px}.query-hints{padding:14px 22px 22px}.query-footer{padding:17px 22px}.stage-footnote{font-size:9px}.orbit-one{width:480px;height:480px}.orbit-two{width:600px;height:600px}.footer-inner{flex-direction:column;align-items:flex-start;gap:8px}}
 @media(max-width:420px){.start-intro h1{font-size:41px}.query-card-top{padding:14px 16px;font-size:8px}.query-card label{font-size:16px}.query-footer{align-items:flex-start;flex-direction:column}.coming-soon{white-space:normal}}
+
+/* Ambient layers sit behind the content and never capture pointer input. */
+.start-section{--pointer-x:50%;--pointer-y:50%}
+.pointer-light{position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(480px circle at var(--pointer-x) var(--pointer-y),#c0e8d785,transparent 70%);mix-blend-mode:multiply}
+.start-glow-one{animation:glow-drift-one 16s ease-in-out infinite alternate}
+.start-glow-two{animation:glow-drift-two 20s ease-in-out infinite alternate}
+.orbit-one{animation:orbit-breathe 12s ease-in-out infinite alternate}
+.orbit-two{animation:orbit-breathe 16s ease-in-out infinite alternate-reverse}
+@keyframes glow-drift-one{to{transform:translate(-75px,95px) scale(1.2)}}
+@keyframes glow-drift-two{to{transform:translate(85px,-60px) scale(1.15)}}
+@keyframes orbit-breathe{to{transform:translate(-50%,-50%) scale(1.07);opacity:.5}}
+@media(prefers-reduced-motion:reduce){.pointer-light{display:none}.start-glow,.stage-orbit{animation:none!important}}
