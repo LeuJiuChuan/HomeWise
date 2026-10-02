@@ -38,9 +38,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Build the app image
-        run: docker build --tag homewise:latest --tag homewise:${{ github.sha }} .
+        run: docker build --tag homewise:latest .
       - name: Save the image
-        run: docker save --output homewise-image.tar homewise:latest homewise:${{ github.sha }}
+        run: docker save --output homewise-image.tar homewise:latest
       - name: Upload the Docker image
         uses: actions/upload-artifact@v7
         with:

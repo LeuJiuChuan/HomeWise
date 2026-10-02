@@ -14,7 +14,8 @@ landing_page_handler = partial(SimpleHTTPRequestHandler, directory=str(PROJECT_R
 def serve_webpage(host="127.0.0.1", port=8000):
     """Start the local web server until interrupted."""
     server = ThreadingHTTPServer((host, port), landing_page_handler)
-    print(f"Landing page: http://{host}:{port}")
+    browser_host = "127.0.0.1" if host == "0.0.0.0" else host
+    print(f"Landing page: http://{browser_host}:{server.server_port}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

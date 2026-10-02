@@ -52,7 +52,7 @@ build and image artifact upload after validation and testing pass.
 2. Run the single smoke test.
 3. If validation and testing pass, build the Docker image.
 4. Save the image as the `homewise-docker-image` artifact, retained for seven days.
-   The image is tagged `homewise:latest` and `homewise:<commit SHA>`.
+   The image is tagged `homewise:latest`.
 5. Compress the image and commit `ci-images/homewise-image.tar.gz` to the branch
    that triggered the build. The generated commit includes `[skip ci]` to avoid
    another CI run. If the branch already has newer commits, this run leaves
