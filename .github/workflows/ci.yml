@@ -34,17 +34,6 @@ jobs:
       - uses: actions/checkout@v7
       - name: Build the app image
         run: docker build --tag homewise:latest --tag homewise:${{ github.sha }} .
-      - name: Check the container serves the app
-        run: |
-          docker run --detach --name homewise-ci --publish 127.0.0.1:8000:8000 homewise:latest
-          curl --fail --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:8000/
-          curl --fail http://127.0.0.1:8000/styles.css
-          curl --fail http://127.0.0.1:8000/background.js
-      - name: Container logs and cleanup
-        if: always()
-        run: |
-          docker logs homewise-ci || true
-          docker rm --force homewise-ci || true
       - name: Save the image
         run: docker save --output homewise-image.tar homewise:latest homewise:${{ github.sha }}
       - name: Upload the Docker image

@@ -50,8 +50,7 @@ build and image artifact upload after validation and testing pass.
 
 1. Validate Python and JavaScript syntax.
 2. Run the single smoke test.
-3. If validation and testing pass, build the Docker image and check that the
-   running container serves the page and its assets.
+3. If validation and testing pass, build the Docker image.
 4. Save the image as the `homewise-docker-image` artifact, retained for seven days.
    The image is tagged `homewise:latest` and `homewise:<commit SHA>`.
 
