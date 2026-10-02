@@ -53,6 +53,23 @@ build and image artifact upload after validation and testing pass.
 3. If validation and testing pass, build the Docker image.
 4. Save the image as the `homewise-docker-image` artifact, retained for seven days.
    The image is tagged `homewise:latest` and `homewise:<commit SHA>`.
+5. Compress the image and commit `ci-images/homewise-image.tar.gz` to the branch
+   that triggered the build. The generated commit includes `[skip ci]` to avoid
+   another CI run. If the branch already has newer commits, this run leaves
+   publication to the newer workflow run.
+
+After pulling the generated commit, run the image directly from the repository:
+
+```sh
+docker load -i ci-images/homewise-image.tar.gz
+docker run --rm -p 127.0.0.1:8000:8000 homewise:latest
+```
+
+The build job uses `GITHUB_TOKEN` with `contents: write`. Branch protection or
+repository policies must permit the bot to push; the workflow does not bypass
+those rules. GitHub blocks files larger than 100 MiB, so publication fails with
+a clear message if the compressed image reaches that limit. The downloadable
+artifact remains available in that case.
 
 To run an image built by CI, open the successful workflow run in GitHub's
 **Actions** tab, download `homewise-docker-image`, and extract the ZIP. From the
