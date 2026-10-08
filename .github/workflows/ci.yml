@@ -1,0 +1,77 @@
+name: Validate, test and build Docker image
+
+on:
+  push:
+    branches: [main, JunFeng-2602376]
+
+permissions:
+  contents: read
+
+jobs:
+  validate-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Validate Python syntax
+        run: python -m compileall -q app.py webpage_server.py logic_manager.py tests
+      - name: Validate JavaScript syntax
+        run: node --check background.js
+      - name: Run test script
+        run: python -m tests.test_scripts
+
+  build-docker:
+    needs: validate-and-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: docker-image-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the app image
+        run: docker build --tag homewise:latest .
+      - name: Save the image
+        run: docker save --output homewise-image.tar homewise:latest
+      - name: Upload the Docker image
+        uses: actions/upload-artifact@v7
+        with:
+          name: homewise-docker-image
+          path: homewise-image.tar
+          if-no-files-found: error
+          retention-days: 7
+      - name: Commit the image to the triggering branch
+        env:
+          BRANCH: ${{ github.ref_name }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          git fetch origin "refs/heads/$BRANCH"
+          if [ "$(git rev-parse FETCH_HEAD)" != "$SOURCE_SHA" ]; then
+            echo "Branch has newer commits. The newer workflow run will publish its image."
+            exit 0
+          fi
+
+          mkdir -p ci-images
+          gzip -n -c homewise-image.tar > ci-images/homewise-image.tar.gz
+          if [ "$(stat -c%s ci-images/homewise-image.tar.gz)" -ge 104857600 ]; then
+            echo "::error::Compressed image exceeds GitHub's 100 MiB file limit. The image is still available in the workflow artifact."
+            exit 1
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- ci-images/homewise-image.tar.gz
+          if git diff --cached --quiet; then
+            echo "Image is unchanged."
+            exit 0
+          fi
+          git commit -m "Update Docker image for $SOURCE_SHA [skip ci]"
+          git push origin "HEAD:refs/heads/$BRANCH"
