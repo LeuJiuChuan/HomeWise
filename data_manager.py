@@ -107,3 +107,24 @@ def load_transactions(path: str) -> tuple[list[dict], str]:
         return [], "Data file contains no usable rows."
     warning = f"Skipped {skipped} malformed rows." if skipped else ""
     return records, warning
+
+def month_range(records: list[dict]) -> tuple[str, str]:
+    """Return the (earliest, latest) 'YYYY-MM' month present in the records."""
+    months = [record["month"] for record in records]
+    return min(months), max(months)
+
+def recent_records(records: list[dict], months: int = 12) -> list[dict]:
+    """Keep records from the latest `months` months in the data (not today's date)."""
+
+    if not records:
+        return []
+    latest = max(record["month_index"] for record in records)
+    return [record for record in records if record["month_index"] > latest - months]
+
+def get_vocabulary(records: list[dict]) -> dict:
+    """List the towns, flat types and storey bands that exist in the data."""
+    return {
+        "towns": sorted({record["town"] for record in records}),
+        "flat_types": sorted({record["flat_type"] for record in records}),
+        "storey_bands": sorted({record["storey_range"] for record in records}),
+    }
