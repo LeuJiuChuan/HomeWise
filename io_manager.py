@@ -30,3 +30,10 @@ def show_error(text):
     #Print error message
     print(f"[x] {text}")
 
+def format_money(value):
+    #Format number in Singapore dollars, e.g. $350,000
+    #condition to check the value
+    if value is None:
+        return "n/a"    
+    else:
+        return f"${value:,.0f}" #0 decimal spacing
