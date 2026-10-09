@@ -6,6 +6,7 @@ Every function returns values (or an error string) instead of raising to the cal
 
 import csv
 import re
+import os
 from typing import Optional
 
 REQUIRED_COLUMNS = [
@@ -76,3 +77,33 @@ def build_record(row: dict) -> Optional[dict]:
         "resale_price": price,
         "price_per_sqm": price / area,
     }
+
+#LOADING----------------------------------------------------------------------------------
+
+def load_transactions(path: str) -> tuple[list[dict], str]:
+    """Load the resale CSV. Returns (records, warning); never raises.
+
+    A missing, unreadable or malformed file gives an empty list and a message.
+    """
+    if not os.path.isfile(path):
+        return [], f"Data file not found: {path}"
+    records: list[dict] = []
+    skipped = 0
+    try:
+        with open(path, "r", encoding="utf-8-sig", newline="") as file:
+            reader = csv.DictReader(file)
+            missing = [name for name in REQUIRED_COLUMNS if name not in (reader.fieldnames or [])]
+            if missing:
+                return [], "Data file is missing columns: " + ", ".join(missing)
+            for row in reader:
+                record = build_record(row)
+                if record is None:
+                    skipped += 1
+                else:
+                    records.append(record)
+    except (OSError, UnicodeDecodeError, csv.Error) as error:
+        return [], f"Could not read data file: {error}"
+    if not records:
+        return [], "Data file contains no usable rows."
+    warning = f"Skipped {skipped} malformed rows." if skipped else ""
+    return records, warning
