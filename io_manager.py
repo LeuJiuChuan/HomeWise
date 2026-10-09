@@ -18,4 +18,15 @@ def read_line(prompt): #shows prompt and returns what the user typed
         print()
         return None
 
+def show_message(text):
+    #Print a plain message.
+    print(text)
+
+def show_warning(text):
+    #Print a warning that does not stop the program.
+    print(f"[!] {text}")
+
+def show_error(text):
+    #Print error message
+    print(f"[x] {text}")
 
