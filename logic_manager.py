@@ -19,3 +19,19 @@ LABEL_ACHIEVABLE = "Achievable"            # 20+ matching sales and confidence 0
 LABEL_TIGHT = "Tight but viable"           # everything else: possible but not strongly supported
 
 FLAG_LEASE = "Lease advisory: median remaining lease of matching flats is under 60 years."  # extra warning, shown alongside any label
+
+CRITERION_FIELDS = {        
+    "town": ["towns"],
+    "flat_type": ["flat_types"],
+    "storey": ["min_storey", "max_storey"],
+    "floor_area": ["min_area", "max_area"],
+    "lease": ["min_lease_years"],
+    "price": ["min_price", "max_price"],
+}
+BOUND_LIMITS = {
+    "min_storey": (1, 50), "max_storey": (1, 50),
+    "min_area": (10, 400), "max_area": (10, 400),
+    "min_lease_years": (1, 99),
+    "min_price": (10_000, 10_000_000), "max_price": (10_000, 10_000_000),
+}
+BOUND_PAIRS = [("min_storey", "max_storey"), ("min_area", "max_area"), ("min_price", "max_price")]
