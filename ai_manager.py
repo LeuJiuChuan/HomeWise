@@ -2,6 +2,8 @@
 import json
 import logging
 import os
+import re
+from typing import  Optional
 
 
 MODEL_NAME = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
@@ -75,4 +77,53 @@ def is_number(value) -> bool:
     """True for ints and floats (booleans are not numbers here)."""
     return isinstance(value, (int, float)) and not isinstance(value, bool)
 
+def validate_parse_response(data) -> tuple[bool, str]:
+    """Check the criteria JSON has the expected keys and types."""
+    if not isinstance(data, dict):
+        return False, "response is not a JSON object"
+    for key in LIST_KEYS:
+        if not isinstance(data.get(key), list) or not all(isinstance(item, str) for item in data[key]):
+            return False, f"'{key}' must be a list of strings"
+    for key in NUMBER_KEYS:
+        if data.get(key) is not None and not is_number(data[key]):
+            return False, f"'{key}' must be a number or null"
+    return True, ""
 
+def validate_points(points) -> bool:
+    """True if `points` is a list of {'point': str, 'figure': str}."""
+    return isinstance(points, list) and all(
+        isinstance(item, dict) and isinstance(item.get("point"), str) and isinstance(item.get("figure"), str)
+        for item in points
+    )
+
+def validate_analysis_response(data) -> tuple[bool, str]:
+    """Check the analysis JSON has the expected keys, types and value ranges."""
+    if not isinstance(data, dict):
+        return False, "response is not a JSON object"
+    binding = data.get("binding_constraint")
+    if not isinstance(binding, dict) or binding.get("criterion") not in BINDING_CHOICES:
+        return False, "'binding_constraint.criterion' is missing or not an allowed value"
+    if not isinstance(binding.get("explanation"), str):
+        return False, "'binding_constraint.explanation' must be a string"
+    for key in ("profile_summary", "reasoning"):
+        if not isinstance(data.get(key), str):
+            return False, f"'{key}' must be a string"
+    for key in ("pros", "cons"):
+        if not validate_points(data.get(key)):
+            return False, f"'{key}' must be a list of point/figure objects"
+    confidence = data.get("confidence")
+    if not is_number(confidence) or not 0 <= confidence <= 1:
+        return False, "'confidence' must be a number from 0 to 1"
+    return True, ""
+
+def extract_json(text: str) -> Optional[dict]:
+    """Parse JSON from model text, tolerating markdown fences. Returns None if not parseable."""
+    cleaned = re.sub(r"^```(?:json)?|```$", "", text.strip(), flags=re.MULTILINE).strip()
+    for candidate in (cleaned, cleaned[cleaned.find("{"):cleaned.rfind("}") + 1]):
+        try:
+            data = json.loads(candidate)
+        except (json.JSONDecodeError, ValueError):
+            continue
+        if isinstance(data, dict):
+            return data
+    return None
