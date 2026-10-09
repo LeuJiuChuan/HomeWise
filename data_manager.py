@@ -1,13 +1,23 @@
+"""Data Manager: loads HDB transactions, filters and aggregates them, persists JSON.
+
+Layer 4 of the pipeline. No printing, no AI calls and no business rules live here.
+Every function returns values (or an error string) instead of raising to the caller.
+"""
+
 import csv
-import json
-import os
-import statistics
+import re
 
+REQUIRED_COLUMNS = [
+    "month", "town", "flat_type", "block", "street_name", "storey_range",
+    "floor_area_sqm", "flat_model", "lease_commence_date",
+    "remaining_lease", "resale_price",
+]
+LEASE_YEARS_PATTERN = re.compile(r"(\d+)\s*year")
+LEASE_MONTHS_PATTERN = re.compile(r"(\d+)\s*month")
+STOREY_PATTERN = re.compile(r"\s*(\d+)\s+TO\s+(\d+)\s*")
+MONTH_PATTERN = re.compile(r"\d{4}-\d{2}")
 
-DATA_FILE = "Data/resale_recent.csv"
-SAVED_SEARCHES = "Data/searches.json"
-COMPARABLE_MONTHS = 12
-
+#PARSING----------------------------------------------------------------------------------
 
 def parse_lease_years(text):
     try:
