@@ -49,3 +49,24 @@ def build_parse_prompt(query: str, vocabulary: dict) -> str:
         "- unresolved lists short phrases from the request you could not turn into a criterion.\n"
         f"Buyer request: {json.dumps(query)}"
     )
+
+def build_analysis_prompt(criteria: dict, stats: dict, relaxation: list[dict]) -> str:
+    """Prompt that asks the AI to interpret Python-computed search results."""
+    return (
+        "A buyer's HDB resale search was run over completed transactions from the last 12 months. "
+        "All figures below were computed by the program. Use ONLY these figures.\n"
+        f"Criteria: {json.dumps(criteria, sort_keys=True)}\n"
+        f"Search statistics: {json.dumps(stats, sort_keys=True)}\n"
+        f"If each criterion alone were dropped (empty list means not needed): "
+        f"{json.dumps(relaxation, sort_keys=True)}\n"
+        "Return ONLY a JSON object with exactly these keys:\n"
+        '{"binding_constraint": {"criterion": str, "explanation": str}, "profile_summary": str, '
+        '"pros": [{"point": str, "figure": str}], "cons": [{"point": str, "figure": str}], '
+        '"confidence": number, "reasoning": str}\n'
+        f"Rules:\n- binding_constraint.criterion is one of {json.dumps(BINDING_CHOICES)}: the requirement that "
+        "most limits the results, or 'none' if there are plenty of matches. Weigh which requirements the buyer "
+        "marked firm. If the search has few or no matches, use the relaxation figures to say what relaxing it yields.\n"
+        "- Every pro and con needs a 'figure' that quotes a value from the data above.\n"
+        "- confidence is 0 to 1: how far this result can be relied upon.\n"
+        "- reasoning is one short paragraph. This is not a purchase recommendation."
+    )
