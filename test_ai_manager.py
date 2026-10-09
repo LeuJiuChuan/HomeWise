@@ -6,6 +6,8 @@ from ai_manager import (
     CRITERION_NAMES,
     build_analysis_prompt,
     build_parse_prompt,
+    is_number,
+    
 )
  
 VOCAB = {"towns": ["TAMPINES", "BEDOK"], "flat_types": ["3 ROOM", "4 ROOM", "5 ROOM"]}
@@ -120,9 +122,52 @@ def test_analysis_prompt_changes_when_figures_change():
     one = build_analysis_prompt(CRITERIA, {"count": 42}, RELAXATION)
     two = build_analysis_prompt(CRITERIA, {"count": 43}, RELAXATION)
     assert one != two
+
+ # ------------------------------------------------------------ sample data ---
+ 
+GOOD_PARSE = {
+    "towns": ["TAMPINES"], "flat_types": ["4 ROOM"],
+    "min_storey": 10, "max_storey": None, "min_area": None, "max_area": None,
+    "min_lease_years": None, "min_price": None, "max_price": 500000,
+    "firm": ["town"], "unresolved": [],
+}
+ 
+GOOD_ANALYSIS = {
+    "binding_constraint": {"criterion": "price", "explanation": "Budget is tight."},
+    "profile_summary": "Mid-range 4 room flats.",
+    "pros": [{"point": "Plenty of stock", "figure": "120 matches"}],
+    "cons": [{"point": "Pricey", "figure": "median 480000"}],
+    "confidence": 0.8,
+    "reasoning": "Enough data to rely on.",
+}
  
  
-# ------------------------------------------------------------ run directly ---
+def without(data: dict, key: str) -> dict:
+    """Copy of `data` with one key removed."""
+    return {k: v for k, v in data.items() if k != key}
+ 
+ 
+# ------------------------------------------------------------- is_number ---
+ 
+def test_is_number_accepts_ints_and_floats():
+    assert is_number(5)
+    assert is_number(0)
+    assert is_number(-3)
+    assert is_number(3.5)
+ 
+ 
+def test_is_number_rejects_non_numbers():
+    assert not is_number("5")
+    assert not is_number(None)
+    assert not is_number([1])
+    assert not is_number({"a": 1})
+ 
+ 
+def test_is_number_rejects_booleans():
+    assert not is_number(True)
+    assert not is_number(False)
+ 
+ 
  
 if __name__ == "__main__":
     failed = 0

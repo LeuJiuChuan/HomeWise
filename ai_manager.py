@@ -23,7 +23,6 @@ logger = logging.getLogger("ai_manager")
 
 # ---------------------------------------------------------------- prompts ---
 
-# ---------------------------------------------------------------- prompts ---
 
 def build_parse_prompt(query: str, vocabulary: dict) -> str:
     """Prompt that turns a free-text buyer request into structured search criteria."""
@@ -70,3 +69,10 @@ def build_analysis_prompt(criteria: dict, stats: dict, relaxation: list[dict]) -
         "- confidence is 0 to 1: how far this result can be relied upon.\n"
         "- reasoning is one short paragraph. This is not a purchase recommendation."
     )
+# ------------------------------------------------------------- validation ---
+
+def is_number(value) -> bool:
+    """True for ints and floats (booleans are not numbers here)."""
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
