@@ -1,0 +1,21 @@
+"""I/O Manager: every boundary between the program and the user.
+
+Layer 1 of the pipeline. All print() and input() calls in the project live here.
+It formats results but never decides anything about them.
+"""
+
+MIN_QUERY_LENGTH = 40 #minimum length of query
+LINE = "-" * 64
+DISCLAIMER = ("These are completed sales (indicative only), not current listings. "
+              "This is a reference for setting expectations, not a valuation or financial advice.")
+
+
+def read_line(prompt): #shows prompt and returns what the user typed
+    #Read one line of input; returns None on Ctrl+C or end of input so it does not crash.
+    try:
+        return input(prompt)
+    except (EOFError, KeyboardInterrupt): #prevents this code from crashing by running in backup
+        print()
+        return None
+
+
