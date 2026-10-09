@@ -128,3 +128,40 @@ def get_vocabulary(records: list[dict]) -> dict:
         "flat_types": sorted({record["flat_type"] for record in records}),
         "storey_bands": sorted({record["storey_range"] for record in records}),
     }
+
+#searching and filtering----------------------------------------------------------------------------------
+
+def matches_criteria(record: dict, criteria: dict, skip: Optional[str] = None) -> bool:
+    """True if the record satisfies every criterion except the one named in `skip`."""
+    if skip != "town" and criteria.get("towns") and record["town"] not in criteria["towns"]:
+        return False
+    if skip != "flat_type" and criteria.get("flat_types") and record["flat_type"] not in criteria["flat_types"]:
+        return False
+    if skip != "storey":
+        low, high = criteria.get("min_storey"), criteria.get("max_storey")
+        if low is not None and record["storey_high"] < low:
+            return False
+        if high is not None and record["storey_low"] > high:
+            return False
+    if skip != "floor_area":
+        low, high = criteria.get("min_area"), criteria.get("max_area")
+        if low is not None and record["floor_area_sqm"] < low:
+            return False
+        if high is not None and record["floor_area_sqm"] > high:
+            return False
+    if skip != "lease":
+        low = criteria.get("min_lease_years")
+        if low is not None and record["lease_months"] < low * 12:
+            return False
+    if skip != "price":
+        low, high = criteria.get("min_price"), criteria.get("max_price")
+        if low is not None and record["resale_price"] < low:
+            return False
+        if high is not None and record["resale_price"] > high:
+            return False
+    return True
+
+
+def filter_transactions(records: list[dict], criteria: dict, skip: Optional[str] = None) -> list[dict]:
+    """Return the records that satisfy the criteria (optionally ignoring one criterion)."""
+    return [record for record in records if matches_criteria(record, criteria, skip)]
