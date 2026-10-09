@@ -6,6 +6,7 @@ Every function returns values (or an error string) instead of raising to the cal
 
 import csv
 import re
+from typing import Optional
 
 REQUIRED_COLUMNS = [
     "month", "town", "flat_type", "block", "street_name", "storey_range",
@@ -17,47 +18,25 @@ LEASE_MONTHS_PATTERN = re.compile(r"(\d+)\s*month")
 STOREY_PATTERN = re.compile(r"\s*(\d+)\s+TO\s+(\d+)\s*")
 MONTH_PATTERN = re.compile(r"\d{4}-\d{2}")
 
-#PARSING----------------------------------------------------------------------------------
+# PARSING----------------------------------------------------------------------------------
 
-def parse_lease_years(text):
-    try:
-        parts = text.strip().split()
-        years = int(parts[0])
-        months = int(parts[2]) if len(parts) > 2 else 0
-        return years + months / 12
-    except (ValueError, IndexError, AttributeError):
+def parse_lease_months(text: str) -> Optional[int]:
+    """Convert text such as '61 years 04 months' or '63 years' to total months."""
+    years = LEASE_YEARS_PATTERN.search(text)
+    months = LEASE_MONTHS_PATTERN.search(text)
+    if not years and not months:
         return None
+    return (int(years.group(1)) if years else 0) * 12 + (int(months.group(1)) if months else 0)
 
 
-def parse_storey_low(text):
-    try:
-        return int(text.split(" TO ")[0])
-    except (ValueError, AttributeError):
+def parse_storey_band(text: str) -> Optional[tuple[int, int]]:
+    """Convert '07 TO 09' to (7, 9). Returns None when the text is malformed."""
+    found = STOREY_PATTERN.fullmatch(text.upper())
+    if not found:
         return None
+    return int(found.group(1)), int(found.group(2))
 
-def load_records(path=DATA_FILE):
-    records = []
-    try:
-        with open(path, newline="", encoding="utf-8-sig") as f:
-            for row in csv.DictReader(f):
-                lease = parse_lease_years(row.get("remaining_lease", ""))
-                storey = parse_storey_low(row.get("storey_range", ""))
-                try:
-                    sqm = float(row["floor_area_sqm"])
-                    price = float(row["resale_price"])
-                except (KeyError, ValueError):
-                    continue
-                if lease is None or storey is None or sqm <= 0:
-                    continue
-                row["_lease_years"] = lease
-                row["_storey_low"] = storey
-                row["_sqm"] = sqm
-                row["_price"] = price
-                row["_price_psm"] = price / sqm
-                records.append(row)
-    except (OSError, csv.Error):
-        return []
-    return records
-
-if __name__ == "__main__":
-    print(len(load_records()))   # expect 18278
+def month_to_index(month: str) -> int:
+    """Convert 'YYYY-MM' to a single integer so months can be compared by distance."""
+    year, month_number = month.split("-")
+    return int(year) * 12 + int(month_number) - 1
