@@ -35,3 +35,12 @@ BOUND_LIMITS = {
     "min_price": (10_000, 10_000_000), "max_price": (10_000, 10_000_000),
 }
 BOUND_PAIRS = [("min_storey", "max_storey"), ("min_area", "max_area"), ("min_price", "max_price")]
+
+def to_number(value):
+    """Convert a value to a number, or None if it is missing or not numeric."""
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
