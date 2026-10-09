@@ -7,3 +7,6 @@ Rules are evaluated in order; the first match sets the label, flags accumulate.
 THIN_EVIDENCE_COUNT = 5          # if the number of flats that appear is below 5, the result is "thin evidence", too few to be sure
 WELL_SUPPORTED_COUNT = 20        # if the number of flats that appear is 20 and aboove, the result is "well supported"
 EVIDENCE_FULL_COUNT = 10         # evidence score is matching sales / 10, capped at 1.0 (10+ sales = full marks)
+HIGH_CONFIDENCE = 0.70           # to reach 0.70 (high), you need at least 7 sales (7 ÷ 10 = 0.7)
+LOW_CONFIDENCE = 0.50            # to reach 0.50 (not low), you need at least 5 sales (5 ÷ 10 = 0.5).
+LEASE_ADVISORY_YEARS = 60        # warning if matching flats have under 60 years left on the lease
