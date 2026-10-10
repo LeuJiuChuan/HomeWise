@@ -3,7 +3,9 @@ import json
 import logging
 import os
 import re
-from typing import  Optional
+import time
+import hashlib
+from typing import Optional, Callable
 
 
 MODEL_NAME = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
@@ -127,3 +129,70 @@ def extract_json(text: str) -> Optional[dict]:
         if isinstance(data, dict):
             return data
     return None
+# ---------------------------------------------------------------- the API ---
+
+def call_gemini(prompt: str) -> tuple[Optional[str], Optional[str]]:
+    """Send one prompt to Gemini. Returns (text, error); never raises."""
+    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not api_key:
+        return None, "GEMINI_API_KEY is not set."
+    try:
+        from google import genai
+        from google.genai import types
+        client = genai.Client(api_key=api_key)
+        response = client.models.generate_content(
+            model=MODEL_NAME,
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                system_instruction=SYSTEM_INSTRUCTION,
+                temperature=0,
+                seed=0,
+                response_mime_type="application/json",
+            ),
+        )
+        text = response.text
+    except ImportError:
+        return None, "The google-genai package is not installed."
+    except Exception as error:  # network, auth, quota, safety block: all handled the same way
+        return None, f"Gemini API error: {error}"
+    if not text:
+        return None, "Gemini returned an empty response."
+    return text, None
+
+
+def generate_validated(prompt: str, validator: Callable, cache: dict) -> tuple[Optional[dict], Optional[str]]:
+    """Call Gemini with retries, validate the JSON, and cache the result."""
+    key = hashlib.sha256(f"{MODEL_NAME}|{prompt}".encode("utf-8")).hexdigest()
+    if key in cache and validator(cache[key])[0]:
+        return cache[key], None
+    last_error = "unknown error"
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+        text, error = call_gemini(prompt)
+        if error:
+            last_error = error
+        else:
+            data = extract_json(text)
+            if data is None:
+                last_error = "response was not valid JSON"
+            else:
+                valid, problem = validator(data)
+                if valid:
+                    cache[key] = data
+                    return data, None
+                last_error = f"response failed schema check: {problem}"
+        logger.warning("Gemini attempt %d/%d failed: %s", attempt, MAX_ATTEMPTS, last_error)
+        if error and attempt < MAX_ATTEMPTS:
+            time.sleep(3 * attempt)  
+    return None, last_error
+
+
+def parse_query(query: str, vocabulary: dict, cache: dict) -> tuple[Optional[dict], Optional[str]]:
+    """Step 1: turn the buyer's prose into raw search criteria."""
+    return generate_validated(build_parse_prompt(query, vocabulary), validate_parse_response, cache)
+
+
+def analyse_results(criteria: dict, stats: dict, relaxation: list[dict],
+                    cache: dict) -> tuple[Optional[dict], Optional[str]]:
+    """Steps 3 and 4: identify the binding requirement and explain the results."""
+    prompt = build_analysis_prompt(criteria, stats, relaxation)
+    return generate_validated(prompt, validate_analysis_response, cache)
