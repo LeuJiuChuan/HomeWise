@@ -8,6 +8,8 @@ import csv
 import re
 import os
 import statistics
+import hashlib
+import json
 from collections import Counter
 from typing import Optional
 
@@ -249,3 +251,43 @@ def relaxation_report(records: list[dict], criteria: dict, names: list[str]) -> 
             "typical_storey_band": stats.get("typical_storey_band"),
         })
     return report
+
+#Persistence----------------------------------------------------------------------------------
+
+
+def make_query_id(query: str) -> str:
+    """Stable short id for a query (case and spacing ignored)."""
+    normalised = " ".join(query.lower().split())
+    return hashlib.sha1(normalised.encode("utf-8")).hexdigest()[:12]
+
+
+def load_json_file(path: str, default):
+    """Read a JSON file. Missing gives (default, ''); corrupt is set aside, not fatal."""
+    if not os.path.isfile(path):
+        return default, ""
+    try:
+        with open(path, "r", encoding="utf-8") as file:
+            data = json.load(file)
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+        backup = path + ".corrupt"
+        try:
+            os.replace(path, backup)
+        except OSError:
+            backup = "(could not back it up)"
+        return default, f"{os.path.basename(path)} was unreadable and was set aside: {backup}"
+    if not isinstance(data, type(default)):
+        return default, f"{os.path.basename(path)} had an unexpected format and was ignored."
+    return data, ""
+
+
+def save_json_file(path: str, data) -> Optional[str]:
+    """Write JSON atomically (temp file then rename). Returns an error message or None."""
+    temp_path = path + ".tmp"
+    try:
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        with open(temp_path, "w", encoding="utf-8") as file:
+            json.dump(data, file, indent=2, sort_keys=True, ensure_ascii=False)
+        os.replace(temp_path, path)
+    except (OSError, TypeError) as error:
+        return f"Could not save {os.path.basename(path)}: {error}"
+    return None
