@@ -231,3 +231,21 @@ def compute_stats(matches: list[dict]) -> dict:
             "resale_price": round(representative["resale_price"]),
         },
     }
+
+
+def relaxation_report(records: list[dict], criteria: dict, names: list[str]) -> list[dict]:
+    """For each named criterion, count the matches if that criterion alone were dropped."""
+    firm = criteria.get("firm", [])
+    report = []
+    for name in names:
+        stats = compute_stats(filter_transactions(records, criteria, skip=name))
+        report.append({
+            "criterion": name,
+            "firm": name in firm,
+            "matches_if_relaxed": stats["count"],
+            "median_price": stats.get("price", {}).get("median"),
+            "median_lease_years": stats.get("median_lease_years"),
+            "median_floor_area_sqm": stats.get("median_floor_area_sqm"),
+            "typical_storey_band": stats.get("typical_storey_band"),
+        })
+    return report
