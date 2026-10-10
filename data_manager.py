@@ -7,6 +7,8 @@ Every function returns values (or an error string) instead of raising to the cal
 import csv
 import re
 import os
+import statistics
+from collections import Counter
 from typing import Optional
 
 REQUIRED_COLUMNS = [
@@ -183,3 +185,49 @@ def most_common(values: list[str]) -> str:
     """Most frequent value; ties are broken alphabetically so results never vary."""
     counts = Counter(values)
     return sorted(counts.items(), key=lambda item: (-item[1], item[0]))[0][0]
+
+
+def compute_stats(matches: list[dict]) -> dict:
+    """Summarise a set of matching transactions. Empty input gives {'count': 0}."""
+    count = len(matches)
+    if count == 0:
+        return {"count": 0}
+    prices = sorted(record["resale_price"] for record in matches)
+    per_sqm = sorted(record["price_per_sqm"] for record in matches)
+    median_price = statistics.median(prices)
+    representative = min(
+        matches,
+        key=lambda r: (abs(r["resale_price"] - median_price), -r["month_index"], r["block"], r["street_name"]),
+    )
+    return {
+        "count": count,
+        "price": {
+            "min": round(prices[0]),
+            "p25": round(percentile(prices, 25)),
+            "median": round(median_price),
+            "p75": round(percentile(prices, 75)),
+            "max": round(prices[-1]),
+        },
+        "price_per_sqm": {
+            "p25": round(percentile(per_sqm, 25)),
+            "median": round(statistics.median(per_sqm)),
+            "p75": round(percentile(per_sqm, 75)),
+        },
+        "median_floor_area_sqm": round(statistics.median(r["floor_area_sqm"] for r in matches), 1),
+        "median_lease_years": round(statistics.median(r["lease_months"] for r in matches) / 12, 1),
+        "common_town": most_common([r["town"] for r in matches]),
+        "common_flat_type": most_common([r["flat_type"] for r in matches]),
+        "common_flat_model": most_common([r["flat_model"] for r in matches]),
+        "typical_storey_band": most_common([r["storey_range"] for r in matches]),
+        "representative": {
+            "month": representative["month"],
+            "town": representative["town"],
+            "flat_type": representative["flat_type"],
+            "block": representative["block"],
+            "street_name": representative["street_name"],
+            "storey_range": representative["storey_range"],
+            "floor_area_sqm": representative["floor_area_sqm"],
+            "remaining_lease": representative["remaining_lease"],
+            "resale_price": round(representative["resale_price"]),
+        },
+    }
