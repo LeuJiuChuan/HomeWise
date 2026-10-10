@@ -62,7 +62,7 @@ def needs_relaxation(match_count):
 
 def validate_criteria(criteria, vocabulary):
     """Check AI-parsed criteria against the dataset vocabulary and sane numeric bounds.
-    
+
     Returns (clean_criteria, notes, error). Invalid values are dropped and recorded in
     'unresolved'; `error` is set only when no usable criterion remains.
     """
@@ -100,3 +100,25 @@ def validate_criteria(criteria, vocabulary):
     if not names:
         return clean, notes, "No usable search criteria were found in the request."
     return clean, notes, None
+
+def compute_confidence(ai_confidence, active_count, unresolved_count, evidence_count):
+    """Blend the AI's self-reported confidence with a measure computed from the data.
+ 
+    The computed measure is (share of request resolved cleanly) x (evidence volume).
+    The lower of the two governs. Returns (confidence, cause of any limitation).
+    """
+    if ai_confidence is None:
+        return 0.0, "the AI analysis was unavailable"
+    total = active_count + unresolved_count
+    clarity = active_count / total if total else 0.0
+    evidence = min(1.0, evidence_count / EVIDENCE_FULL_COUNT)
+    computed = round(clarity * evidence, 2)
+    claimed = round(min(1.0, max(0.0, ai_confidence)), 2)
+    final = min(claimed, computed)
+    if final == computed and computed < 1.0:
+        if clarity < evidence:
+            return final, "some parts of the request could not be matched to the data"
+        return final, "few transactions support this result"
+    if final < 1.0:
+        return final, "the AI judged the result to be uncertain"
+    return final, ""
