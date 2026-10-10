@@ -291,3 +291,35 @@ def save_json_file(path: str, data) -> Optional[str]:
     except (OSError, TypeError) as error:
         return f"Could not save {os.path.basename(path)}: {error}"
     return None
+
+
+def load_results(path: str) -> tuple[list[dict], str]:
+    """Load saved search results. Returns (results, warning)."""
+    return load_json_file(path, [])
+
+
+def upsert_result(results: list[dict], entry: dict) -> list[dict]:
+    """Replace the saved entry with the same query_id, or add a new one."""
+    kept = [item for item in results if item.get("query_id") != entry["query_id"]]
+    kept.append(entry)
+    return kept
+
+
+def save_results(path: str, results: list[dict]) -> Optional[str]:
+    """Persist all results to JSON."""
+    return save_json_file(path, results)
+
+
+def query_results(results: list[dict], town: str = "", flat_type: str = "", label: str = "") -> list[dict]:
+    """Filter saved results by town, flat type and/or outcome label (blank = any)."""
+    found = []
+    for entry in results:
+        criteria = entry.get("criteria", {})
+        if town and town.upper() not in criteria.get("towns", []):
+            continue
+        if flat_type and flat_type.upper() not in criteria.get("flat_types", []):
+            continue
+        if label and label.lower() not in entry.get("result", {}).get("label", "").lower():
+            continue
+        found.append(entry)
+    return found
