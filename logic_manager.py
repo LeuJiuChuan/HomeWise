@@ -122,3 +122,17 @@ def compute_confidence(ai_confidence, active_count, unresolved_count, evidence_c
     if final < 1.0:
         return final, "the AI judged the result to be uncertain"
     return final, ""
+
+def decide_label(match_count, binding, confidence, ai_failed):
+    """Apply rules 1, 2, 3, 5, 6, 7 in order; the first match wins."""
+    if match_count < THIN_EVIDENCE_COUNT and binding == "price" and confidence >= HIGH_CONFIDENCE:
+        return LABEL_BUDGET                                    # rule 1 (multi-condition)
+    if match_count == 0:
+        return LABEL_NO_MATCHES                                # rule 2
+    if match_count < THIN_EVIDENCE_COUNT:
+        return LABEL_INSUFFICIENT                              # rule 3
+    if ai_failed or confidence < LOW_CONFIDENCE:
+        return LABEL_LOW_CONFIDENCE                            # rule 5
+    if match_count >= WELL_SUPPORTED_COUNT and confidence >= HIGH_CONFIDENCE:
+        return LABEL_ACHIEVABLE                                # rule 6
+    return LABEL_TIGHT                                         # rule 7
