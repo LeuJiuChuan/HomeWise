@@ -59,3 +59,44 @@ def active_criteria(criteria):
 def needs_relaxation(match_count):
     """True when the result is empty or thin, so the binding constraint must be found."""
     return match_count < THIN_EVIDENCE_COUNT    # fewer than 5 matching sales: trigger relaxation to find which criteria is too strict
+
+def validate_criteria(criteria, vocabulary):
+    """Check AI-parsed criteria against the dataset vocabulary and sane numeric bounds.
+    
+    Returns (clean_criteria, notes, error). Invalid values are dropped and recorded in
+    'unresolved'; `error` is set only when no usable criterion remains.
+    """
+    notes = []
+    unresolved = [str(item) for item in criteria.get("unresolved", [])]
+    clean = {"towns": [], "flat_types": [], "unresolved": unresolved}
+ 
+    for key, label in (("towns", "town"), ("flat_types", "flat type")):
+        for value in criteria.get(key, []):
+            name = str(value).strip().upper()
+            if name in vocabulary[key]:
+                if name not in clean[key]:
+                    clean[key].append(name)
+            else:
+                notes.append(f"Ignored unknown {label} '{value}'.")
+                unresolved.append(f"{label} '{value}'")
+ 
+    for field, (low, high) in BOUND_LIMITS.items():
+        value = to_number(criteria.get(field))
+        if value is not None and not low <= value <= high:
+            notes.append(f"Ignored {field.replace('_', ' ')} {value:g}: outside {low:g} to {high:g}.")
+            unresolved.append(field)
+            value = None
+        clean[field] = value
+ 
+    for low_key, high_key in BOUND_PAIRS:
+        if clean[low_key] is not None and clean[high_key] is not None and clean[low_key] > clean[high_key]:
+            notes.append(f"Ignored {low_key} and {high_key}: minimum is above maximum.")
+            unresolved.append(f"{low_key}/{high_key}")
+            clean[low_key] = None
+            clean[high_key] = None
+ 
+    names = active_criteria(clean)
+    clean["firm"] = [name for name in criteria.get("firm", []) if name in names]
+    if not names:
+        return clean, notes, "No usable search criteria were found in the request."
+    return clean, notes, None
