@@ -36,4 +36,13 @@ def format_money(value):
     if value is None:
         return "n/a"    
     else:
-        return f"${value:,.0f}" #0 decimal spacing
+        return f"${value:,.0f}" #0 decimal
+
+
+def show_welcome(window, record_count):
+    #Print the title
+    print(LINE) #formatting, constant from the start of code
+    print("AI HDB Resale Price Advisor")
+    print(f"Based on {record_count:,} resale transactions from {window[0]} to {window[1]}.")
+    print(DISCLAIMER)#constant from the start of code
+    print(LINE)
