@@ -323,3 +323,13 @@ def query_results(results: list[dict], town: str = "", flat_type: str = "", labe
             continue
         found.append(entry)
     return found
+
+
+def load_cache(path: str) -> tuple[dict, str]:
+    """Load the AI response cache (query -> validated response)."""
+    return load_json_file(path, {})
+
+
+def save_cache(path: str, cache: dict) -> Optional[str]:
+    """Persist the AI response cache."""
+    return save_json_file(path, cache)
