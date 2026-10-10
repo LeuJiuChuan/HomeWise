@@ -44,3 +44,18 @@ def to_number(value):
         return float(value)
     except (TypeError, ValueError):
         return None
+
+def active_criteria(criteria):
+    """Names of the criteria the buyer actually specified, in a fixed order."""
+    names = []
+    for name, fields in CRITERION_FIELDS.items():
+        for field in fields:
+            value = criteria.get(field)
+            if value not in (None, []):
+                names.append(name)
+                break
+    return names
+ 
+def needs_relaxation(match_count):
+    """True when the result is empty or thin, so the binding constraint must be found."""
+    return match_count < THIN_EVIDENCE_COUNT    # fewer than 5 matching sales: trigger relaxation to find which criteria is too strict
