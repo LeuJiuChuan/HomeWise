@@ -165,3 +165,21 @@ def matches_criteria(record: dict, criteria: dict, skip: Optional[str] = None) -
 def filter_transactions(records: list[dict], criteria: dict, skip: Optional[str] = None) -> list[dict]:
     """Return the records that satisfy the criteria (optionally ignoring one criterion)."""
     return [record for record in records if matches_criteria(record, criteria, skip)]
+
+
+def percentile(sorted_values: list[float], pct: float) -> Optional[float]:
+    """Linear-interpolated percentile of an already sorted list."""
+    if not sorted_values:
+        return None
+    if len(sorted_values) == 1:
+        return sorted_values[0]
+    position = (len(sorted_values) - 1) * pct / 100
+    lower = int(position)
+    upper = min(lower + 1, len(sorted_values) - 1)
+    return sorted_values[lower] + (sorted_values[upper] - sorted_values[lower]) * (position - lower)
+
+
+def most_common(values: list[str]) -> str:
+    """Most frequent value; ties are broken alphabetically so results never vary."""
+    counts = Counter(values)
+    return sorted(counts.items(), key=lambda item: (-item[1], item[0]))[0][0]
