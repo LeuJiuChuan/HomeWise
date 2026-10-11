@@ -136,3 +136,77 @@ def decide_label(match_count, binding, confidence, ai_failed):
     if match_count >= WELL_SUPPORTED_COUNT and confidence >= HIGH_CONFIDENCE:
         return LABEL_ACHIEVABLE                                # rule 6
     return LABEL_TIGHT                                         # rule 7
+
+def assess_result(criteria, stats, relaxation, analysis):
+    """Combine search statistics, relaxation counts and the AI analysis into a final result."""
+    count = stats.get("count", 0)
+    ai_failed = analysis is None
+    binding = analysis["binding_constraint"]["criterion"] if analysis else None                                 # How many sales matched? Did the AI fail? Which wish does the AI say is the main problem?
+    relaxed = next((item for item in relaxation if item["criterion"] == binding), None)                         # Looks through the relaxation list for the one matching the problem wish
+    evidence = count if count >= THIN_EVIDENCE_COUNT else (relaxed["matches_if_relaxed"] if relaxed else 0)     # 5 or more sales -> use the real count; fewer than 5 -> use the count after loosening the problem wish
+ 
+    confidence, cause = compute_confidence(
+        analysis["confidence"] if analysis else None,
+        len(active_criteria(criteria)), len(criteria.get("unresolved", [])), evidence,
+    )
+    label = decide_label(count, binding, confidence, ai_failed)
+ 
+    flags = []
+    if count > 0 and stats["median_lease_years"] < LEASE_ADVISORY_YEARS:                                        # if the typical matching flat has under 60 years of lease left, show warning
+        flags.append(FLAG_LEASE)                                                                                # rule 4 (independent flag)
+ 
+    caveats = []    
+    if ai_failed:                                                                                               # tells the buyer if the AI failed, or why confidence is low
+        caveats.append("The AI analysis could not be completed, so no assessment is given.")
+    if confidence < LOW_CONFIDENCE and cause and not ai_failed:
+        caveats.append(f"Low confidence because {cause}.")
+ 
+    shortfall = None                                                                                            # Only for “Budget unrealistic.” Typical price without the budget limit, minus the buyer’s budget.
+    if label == LABEL_BUDGET and relaxed and relaxed["median_price"] is not None:
+        gap = relaxed["median_price"] - (criteria.get("max_price") or 0)
+        shortfall = gap if gap > 0 else None
+ 
+    enough = count >= THIN_EVIDENCE_COUNT
+    replace_assessment = label == LABEL_LOW_CONFIDENCE                                                          # rule 5 replaces the assessment
+    price_range = None
+    profile = None
+    if enough:                                                                                                  # rule 3: suppress thin evidence
+        price_range = {**stats["price"],                                                                        # Only shown with 5 or more sales. With fewer, they stay None, because a price range from 2 sales would be misleading.
+                       "per_sqm_p25": stats["price_per_sqm"]["p25"],
+                       "per_sqm_p75": stats["price_per_sqm"]["p75"]}
+        profile = {
+            "summary": analysis["profile_summary"] if analysis else "",
+            "median_floor_area_sqm": stats["median_floor_area_sqm"],
+            "median_lease_years": stats["median_lease_years"],
+            "common_town": stats["common_town"],
+            "common_flat_type": stats["common_flat_type"],
+            "common_flat_model": stats["common_flat_model"],
+            "typical_storey_band": stats["typical_storey_band"],
+            "representative": stats["representative"],
+        }
+ 
+    binding_constraint = None
+    if analysis and binding != "none":                                                                          # If the AI found a problem wish, describe it: which one, why, and how many matches you’d get by loosening it.
+        binding_constraint = {
+            "criterion": binding,
+            "explanation": analysis["binding_constraint"]["explanation"],
+            "matches_if_relaxed": relaxed["matches_if_relaxed"] if relaxed else None,
+        }
+ 
+    return {
+        "label": label,
+        "flags": flags,
+        "caveats": caveats,
+        "confidence": confidence,
+        "confidence_cause": cause,
+        "match_count": count,
+        "price_range": price_range,
+        "profile": profile,
+        "binding_constraint": binding_constraint,
+        "relaxation_triggered": needs_relaxation(count),
+        "relaxation": relaxation,
+        "shortfall": shortfall,
+        "pros": [] if (ai_failed or replace_assessment) else analysis["pros"],
+        "cons": [] if (ai_failed or replace_assessment) else analysis["cons"],
+        "reasoning": "" if (ai_failed or replace_assessment) else analysis["reasoning"],
+    }
