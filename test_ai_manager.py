@@ -451,24 +451,23 @@ def make_fake_google(reply, client_error=None):
     """
     seen = {}
  
-    class FakeClient:
-        def __init__(self, api_key):
-            if client_error:
-                raise client_error
-            seen["api_key"] = api_key
-            self.models = SimpleNamespace(generate_content=self.generate_content)
- 
-        def generate_content(self, **kwargs):
-            seen["call"] = kwargs
-            if isinstance(reply, Exception):
-                raise reply
-            return SimpleNamespace(text=reply)
- 
+    def generate_content(**kwargs):
+        seen["call"] = kwargs
+        if isinstance(reply, Exception):
+            raise reply
+        return SimpleNamespace(text=reply)
+
+    def make_client(api_key):
+        if client_error:
+            raise client_error
+        seen["api_key"] = api_key
+        return SimpleNamespace(models=SimpleNamespace(generate_content=generate_content))
+
     google = ModuleType("google")
     genai = ModuleType("google.genai")
     types_module = ModuleType("google.genai.types")
     types_module.GenerateContentConfig = lambda **kwargs: kwargs
-    genai.Client = FakeClient
+    genai.Client = make_client
     genai.types = types_module
     google.genai = genai
     modules = {"google": google, "google.genai": genai, "google.genai.types": types_module}
