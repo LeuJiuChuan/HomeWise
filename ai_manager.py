@@ -188,11 +188,20 @@ def generate_validated(prompt: str, validator: Callable, cache: dict) -> tuple[O
 
 def parse_query(query: str, vocabulary: dict, cache: dict) -> tuple[Optional[dict], Optional[str]]:
     """Step 1: turn the buyer's prose into raw search criteria."""
-    return generate_validated(build_parse_prompt(query, vocabulary), validate_parse_response, cache)
+    try:
+        prompt = build_parse_prompt(query, vocabulary)
+    except (KeyError, TypeError, ValueError) as error:
+        logger.warning("Could not build the parse prompt: %s", error)
+        return None, f"Could not build the prompt ({type(error).__name__}: {error})"
+    return generate_validated(prompt, validate_parse_response, cache)
 
 
 def analyse_results(criteria: dict, stats: dict, relaxation: list[dict],
                     cache: dict) -> tuple[Optional[dict], Optional[str]]:
     """Steps 3 and 4: identify the binding requirement and explain the results."""
-    prompt = build_analysis_prompt(criteria, stats, relaxation)
+    try:
+        prompt = build_analysis_prompt(criteria, stats, relaxation)
+    except (KeyError, TypeError, ValueError) as error:
+        logger.warning("Could not build the analysis prompt: %s", error)
+        return None, f"Could not build the prompt ({type(error).__name__}: {error})"
     return generate_validated(prompt, validate_analysis_response, cache)

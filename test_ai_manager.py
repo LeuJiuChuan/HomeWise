@@ -7,6 +7,7 @@ import sys
 from contextlib import contextmanager
 from types import ModuleType, SimpleNamespace
 from unittest.mock import call, patch
+from decimal import Decimal
 
 import ai_manager
 from ai_manager import (
@@ -794,7 +795,70 @@ def test_analyse_results_cache_hit_and_miss():
 def test_analyse_results_returns_api_errors():
     with fake_gemini([reply_fail("Gemini API error: quota")] * MAX_ATTEMPTS):
         assert analyse_results(GOOD_PARSE, STATS, RELAXATION, {}) == (None, "Gemini API error: quota")
- 
+
+# ---------------------------------------- errors while building a prompt --------
+
+def test_parse_query_vocabulary_missing_a_key_returns_an_error():
+    with fake_gemini([reply_ok(PARSE_TEXT)]) as (gemini, sleep):
+        data, error = parse_query("anything", {"towns": ["TAMPINES"]}, {})
+    assert data is None
+    assert error.startswith("Could not build the prompt")
+    assert "flat_types" in error
+    gemini.assert_not_called()     # nothing is sent to the API
+    sleep.assert_not_called()      # and nothing is retried
+
+
+def test_parse_query_bad_vocabulary_returns_an_error():
+    for bad in (None, ["TAMPINES"], "TAMPINES", {"towns": [{1, 2}], "flat_types": []}):
+        with fake_gemini([reply_ok(PARSE_TEXT)]) as (gemini, _):
+            data, error = parse_query("anything", bad, {})
+        assert data is None, bad
+        assert error.startswith("Could not build the prompt"), bad
+        gemini.assert_not_called()
+
+
+def test_parse_query_unserialisable_query_returns_an_error():
+    with fake_gemini([reply_ok(PARSE_TEXT)]) as (gemini, _):
+        data, error = parse_query({1, 2}, VOCAB, {})      # a set cannot be turned into JSON
+    assert data is None
+    assert error.startswith("Could not build the prompt")
+    gemini.assert_not_called()
+
+
+def test_analyse_results_unsupported_number_type_returns_an_error():
+    stats = {"count": 42, "median_price": Decimal("480000")}   # Decimal is not JSON-serialisable
+    with fake_gemini([reply_ok(ANALYSIS_TEXT)]) as (gemini, sleep):
+        data, error = analyse_results(GOOD_PARSE, stats, RELAXATION, {})
+    assert data is None
+    assert error.startswith("Could not build the prompt")
+    assert "Decimal" in error
+    gemini.assert_not_called()
+    sleep.assert_not_called()
+
+
+def test_analyse_results_circular_data_returns_an_error():
+    stats = {}
+    stats["itself"] = stats
+    with fake_gemini([reply_ok(ANALYSIS_TEXT)]) as (gemini, _):
+        data, error = analyse_results(GOOD_PARSE, stats, RELAXATION, {})
+    assert data is None
+    assert error.startswith("Could not build the prompt")
+    gemini.assert_not_called()
+
+
+def test_prompt_building_errors_are_logged():
+    with fake_gemini([reply_ok(PARSE_TEXT)]), patch("ai_manager.logger") as log:
+        parse_query("anything", None, {})
+        analyse_results(GOOD_PARSE, {"x": Decimal("1")}, RELAXATION, {})
+    assert log.warning.call_count == 2
+
+
+def test_prompt_building_errors_are_not_cached():
+    cache = {}
+    with fake_gemini([reply_ok(PARSE_TEXT)]):
+        parse_query("anything", None, cache)
+        analyse_results(GOOD_PARSE, {"x": Decimal("1")}, RELAXATION, cache)
+    assert cache == {}
  
 if __name__ == "__main__":
     failed = 0
