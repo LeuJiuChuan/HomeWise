@@ -234,3 +234,26 @@ def prompt_past_filter():
     # .strip() removes extra spaces; an empty string "" means "don't filter on this"
     # e.g. {"town": "PUNGGOL", "flat_type": "", "label": ""} -> any Punggol search
     return {"town": town.strip(), "flat_type": flat_type.strip(), "label": label.strip()}
+
+def show_past_results(entries):
+    #List saved searches, one block each.
+    # No matching searches: tell the user and stop here
+    # "not entries" is True when the list is empty
+    if not entries:
+        print("No saved searches match.")
+        return
+
+    # enumerate gives a number with each entry; start=1 numbers them 1, 2, 3... instead of 0, 1, 2...
+    for number, entry in enumerate(entries, start=1):
+        result = entry["result"]
+        # Use the median price if a price range was saved; otherwise None
+        # (e.g. thin-evidence searches have no price range), which format_money shows as "n/a"
+        median = result["price_range"]["median"] if result.get("price_range") else None
+        
+        # Line 1: the search number and the buyer's query
+        # [:90] cuts long queries to the first 90 characters so each entry fits on one line
+        print(f"\n{number}. {entry['query'][:90]}")
+
+        # Line 2: outcome, number of matches, median price and confidence (2 decimal places)
+        print(f"   {result['label']} | {result['match_count']} matches | median {format_money(median)} "
+              f"| confidence {result['confidence']:.2f}")
