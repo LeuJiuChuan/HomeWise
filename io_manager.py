@@ -143,3 +143,79 @@ def confirm_criteria(criteria):
 
         #Invalid Input
         show_error("Please answer y or n.")
+
+
+def show_result(result, window):
+    #Print the full assessment for one search.
+    print("\n" + LINE)
+    print(f"Outcome: {result['label']}   (confidence {result['confidence']:.2f})")
+    print(f"Flats matched: {result['match_count']} sales, {window[0]} to {window[1]}")
+    print(LINE)
+
+    #Price Range
+    price = result["price_range"]
+    if price:
+        # p25 to p75 is the middle half of prices, so very cheap or expensive outliers are left out
+        print(f"Price range: {format_money(price['p25'])} to {format_money(price['p75'])} "
+              f"(middle half), median {format_money(price['median'])}")
+
+        # Lowest to highest sale, plus price per square metre for comparing different flat sizes
+        print(f"Full range: {format_money(price['min'])} to {format_money(price['max'])}; "
+              f"per sqm {format_money(price['per_sqm_p25'])} to {format_money(price['per_sqm_p75'])}")
+    elif result["match_count"] > 0:
+        #too few to trust a price range, so it's hidden
+        print("Price range withheld: too few matching sales to be a reliable benchmark.")
+    profile = result["profile"]
+
+    #Profile: typical matching flat look
+    if profile:
+        print(f"\nTypical flat: {profile['common_flat_type']} {profile['common_flat_model']} in {profile['common_town']}, "
+              f"{profile['median_floor_area_sqm']:g} sqm, {profile['median_lease_years']:g} years lease left, "
+              f"storey {profile['typical_storey_band']}")
+        sale = profile["representative"]
+        print(f"Representative sale: Blk {sale['block']} {sale['street_name']}, {sale['storey_range']}, "
+              f"{sale['floor_area_sqm']:g} sqm, {sale['remaining_lease']}, "
+              f"{format_money(sale['resale_price'])} ({sale['month']})")
+        #this prints if the AI gives a summary
+        if profile["summary"]:
+            print(profile["summary"])
+    binding = result["binding_constraint"]
+
+    #Binding Constraint: the requirement limiting results most
+    if binding:
+        print(f"\nLimiting requirement: {binding['criterion']}")
+        print(binding["explanation"])
+        #How many matches there would be if only this requirement were dropped.
+        if binding["matches_if_relaxed"] is not None:
+            print(f"Dropping it alone would give {binding['matches_if_relaxed']} matching sales.")
+
+    #unrealistic budget
+    if result["shortfall"]:
+        print(f"Budget shortfall: about {format_money(result['shortfall'])} below typical prices for the rest of your criteria.")
+
+    # For each requirement: how many sales would match if that one alone were dropped
+    if result["relaxation_triggered"] and result["relaxation"]:
+        print("\nMatches if each requirement were dropped on its own:")
+        for item in result["relaxation"]:
+            print(f"  - {item['criterion']}: {item['matches_if_relaxed']}")
+
+    # Pros and trade-offs
+    # Loops twice: first prints "Pros" from result["pros"], then "Trade-offs" from result["cons"]
+    # Each point is shown with the figure that supports it in [brackets]
+    for heading, key in (("Pros", "pros"), ("Trade-offs", "cons")):
+        if result[key]:
+            print(f"\n{heading}:")
+            for item in result[key]:
+                print(f"  - {item['point']} [{item['figure']}]")
+
+    #AI's explanation of how it weighed the trade-offs
+    if result["reasoning"]:
+        print("\n" + result["reasoning"])
+
+    # Notes: flags (e.g. lease advisory) and caveats (e.g. low confidence)
+    # + joins the two lists so both are printed in one loop
+    for text in result["flags"] + result["caveats"]:
+        print(f"\nNote: {text}")
+
+    #Disclaimer is always shown last
+    print("\n" + DISCLAIMER)
