@@ -61,3 +61,17 @@ def get_menu_choice():
         if choice in ("1", "2", "3"):
             return choice
         show_error("Please enter 1, 2 or 3.") #if it is not "1","2" or "3"
+
+
+def prompt_query():
+    #Ask for the buyer's request; reject short input and re-prompt. None means cancelled.
+    print("\nDescribe what you are looking for in your own words. Helpful details: town, flat type,")
+    print("storey, floor area (sqm), minimum remaining lease and price. Type 'back' to cancel.")
+    while True:
+        text = read_line("> ") #shows > and waits for buyer input
+        if text is None or text.strip().lower() in ("back", "q"): #This checks whether the buyer wants to cancel.
+            return None
+        text = " ".join(text.split()) #drops all extra spaces
+        if len(text) >= MIN_QUERY_LENGTH: #checks whether characters is above the minimum
+            return text
+        show_error(f"Please give more detail ({len(text)}/{MIN_QUERY_LENGTH} characters).")
