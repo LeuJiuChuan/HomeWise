@@ -114,3 +114,32 @@ def format_criteria_lines(criteria): #takes the criteria dictionary from the AI 
    
     # Return the finished lines; confirm_criteria() prints them for the buyer
     return lines
+
+
+def confirm_criteria(criteria):
+    #Echo the parsed criteria and ask the buyer to confirm before searching.
+    print("\nI understood your request as:")
+
+    for line in format_criteria_lines(criteria):
+        print("  - " + line)
+
+    # If the AI couldn't understand part of the request, show it so the buyer knows it was ignored
+    # "; ".join turns ["near MRT", "quiet area"] into "near MRT; quiet area"
+    if criteria.get("unresolved"):
+        print("  Not understood: " + "; ".join(criteria["unresolved"]))
+
+    # Keep asking until the buyer gives a clear yes or no
+    while True:
+        answer = read_line("Search with these criteria? [y/n]: ")
+
+        # No, or Ctrl+C / end of input: cancel the search (None is checked first so .strip() can't crash)
+        # .strip().lower() lets "  N", "NO" and "no" all count
+        if answer is None or answer.strip().lower() in ("n", "no"):
+            return False
+
+        # Yes: go ahead with the search
+        if answer.strip().lower() in ("y", "yes"):
+            return True
+
+        #Invalid Input
+        show_error("Please answer y or n.")
