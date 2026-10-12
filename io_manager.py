@@ -75,3 +75,42 @@ def prompt_query():
         if len(text) >= MIN_QUERY_LENGTH: #checks whether characters is above the minimum
             return text
         show_error(f"Please give more detail ({len(text)}/{MIN_QUERY_LENGTH} characters).")
+
+def format_criteria_lines(criteria): #takes the criteria dictionary from the AI Manager
+    #Describe the parsed criteria as readable lines, marking firm requirements.
+    firm = criteria.get("firm", []) # .get() returns an empty list if "firm" is missing, instead of crashing.
+    tag = lambda name: " (firm)" if name in firm else " (preference)" #lambda is a one-line function
+    lines = [] #eah readable line gets added here
+    # Town: only shown if the AI found at least one town
+    # ", ".join turns ["ANG MO KIO", "BISHAN"] into "ANG MO KIO, BISHAN"
+    if criteria.get("towns"):
+        lines.append("Town: " + ", ".join(criteria["towns"]) + tag("town"))
+
+    #same as towns
+    if criteria.get("flat_types"):
+        lines.append("Flat type: " + ", ".join(criteria["flat_types"]) + tag("flat_type"))
+
+
+    # Storey range: shown if either end was given; a missing end shows as "any"
+    # "is not None" is used so a value of 0 isn't skipped
+    # :g removes unnecessary decimals, e.g. 7.0 -> 7
+    if criteria.get("min_storey") is not None or criteria.get("max_storey") is not None:
+        low, high = criteria.get("min_storey"), criteria.get("max_storey")
+        lines.append(f"Storey: {'any' if low is None else f'{low:g}'} to {'any' if high is None else f'{high:g}'}" + tag("storey"))
+
+    #works the same way as storey
+    if criteria.get("min_area") is not None or criteria.get("max_area") is not None:
+        low, high = criteria.get("min_area"), criteria.get("max_area")
+        lines.append(f"Floor area (sqm): {'any' if low is None else f'{low:g}'} to {'any' if high is None else f'{high:g}'}" + tag("floor_area"))
+
+     # Remaining lease: minimum only, since buyers want at least X years left
+    if criteria.get("min_lease_years") is not None:
+        lines.append(f"Remaining lease: at least {criteria['min_lease_years']:g} years" + tag("lease"))
+
+     # Price range: uses format_money so numbers show as $260,000; a missing end shows as "any"
+    if criteria.get("min_price") is not None or criteria.get("max_price") is not None:
+        lines.append(f"Price: {format_money(criteria.get('min_price')) if criteria.get('min_price') is not None else 'any'}"
+                     f" to {format_money(criteria.get('max_price')) if criteria.get('max_price') is not None else 'any'}" + tag("price"))
+   
+    # Return the finished lines; confirm_criteria() prints them for the buyer
+    return lines
