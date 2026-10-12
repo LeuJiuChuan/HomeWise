@@ -219,3 +219,18 @@ def show_result(result, window):
 
     #Disclaimer is always shown last
     print("\n" + DISCLAIMER)
+
+def prompt_past_filter():
+    #Ask which past searches to show. Blank answers mean 'any'.
+
+    # Ask three optional filter questions; pressing Enter skips a filter
+    # "or ''" turns None (Ctrl+C / end of input) into an empty string,
+    # so .strip() below can't crash on None
+    town = read_line("Filter by town (Enter for any): ") or ""
+    flat_type = read_line("Filter by flat type, e.g. 4 ROOM (Enter for any): ") or ""
+    label = read_line("Filter by outcome, e.g. Achievable (Enter for any): ") or ""
+
+    # Return the filters as a dictionary for data_manager to search saved results
+    # .strip() removes extra spaces; an empty string "" means "don't filter on this"
+    # e.g. {"town": "PUNGGOL", "flat_type": "", "label": ""} -> any Punggol search
+    return {"town": town.strip(), "flat_type": flat_type.strip(), "label": label.strip()}
