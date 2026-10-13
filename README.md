@@ -42,8 +42,9 @@ python -m tests.test_scripts
 The test runner discovers function-based manager tests. The logic tests require
 `data/ai_test_results.json`, which must be supplied before running the full
 suite. Run the I/O checks separately with `python io_manager_testscript.py`.
-Run the AI retry checks with `python test_ai_retry.py`; these fake the AI
-responses and waits, so no API key is needed.
+The runner includes `tests/test_ai_retry.py`, which fakes AI responses and
+waits, so no API key is needed. Run those checks separately with
+`python -m tests.test_ai_retry`.
 Project code and tests use functions without defining custom classes.
 
 ## Run with Docker
