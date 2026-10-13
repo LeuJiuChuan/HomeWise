@@ -4,9 +4,6 @@ Layer 1 of the pipeline. All print() and input() calls in the project live here.
 It formats results but never decides anything about them.
 """
 
-from turtle import heading
-
-
 MIN_QUERY_LENGTH = 40 #minimum length of query
 LINE = "-" * 64
 DISCLAIMER = ("These are completed sales (indicative only), not current listings. "
