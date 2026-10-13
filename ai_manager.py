@@ -9,7 +9,7 @@ from typing import Optional, Callable
 
 
 MODEL_NAME = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
-MAX_ATTEMPTS = 3                     # first try plus one retry, so at most 3 calls per step
+MAX_ATTEMPTS = 3                     # first try plus two retries, at most 3 calls per step
 CRITERION_NAMES = ["town", "flat_type", "storey", "floor_area", "lease", "price"]
 BINDING_CHOICES = CRITERION_NAMES + ["none"]
 LIST_KEYS = ["towns", "flat_types", "firm", "unresolved"]
@@ -160,12 +160,16 @@ def call_gemini(prompt: str) -> tuple[Optional[str], Optional[str]]:
     return text, None
 
 
-def generate_validated(prompt: str, validator: Callable, cache: dict) -> tuple[Optional[dict], Optional[str]]:
-    """Call Gemini with retries, validate the JSON, and cache the result."""
+def generate_validated(prompt: str, validator: Callable, cache: dict,
+                       on_attempt: Optional[Callable[[int], None]] = None
+                       ) -> tuple[Optional[dict], Optional[str]]:
+    """Validate and cache Gemini replies, reporting attempts before retry waits."""
     key = hashlib.sha256(f"{MODEL_NAME}|{prompt}".encode("utf-8")).hexdigest()
     if key in cache and validator(cache[key])[0]:
         return cache[key], None
     last_error = "unknown error"
+    if on_attempt:
+        on_attempt(1)
     for attempt in range(1, MAX_ATTEMPTS + 1):
         text, error = call_gemini(prompt)
         if error:
@@ -181,27 +185,33 @@ def generate_validated(prompt: str, validator: Callable, cache: dict) -> tuple[O
                     return data, None
                 last_error = f"response failed schema check: {problem}"
         logger.warning("Gemini attempt %d/%d failed: %s", attempt, MAX_ATTEMPTS, last_error)
-        if error and attempt < MAX_ATTEMPTS:
-            time.sleep(3 * attempt)  
+        if attempt < MAX_ATTEMPTS:
+            if on_attempt:
+                on_attempt(attempt + 1)
+            if error:
+                time.sleep(3 * attempt)
     return None, last_error
 
 
-def parse_query(query: str, vocabulary: dict, cache: dict) -> tuple[Optional[dict], Optional[str]]:
+def parse_query(query: str, vocabulary: dict, cache: dict,
+                on_attempt: Optional[Callable[[int], None]] = None
+                ) -> tuple[Optional[dict], Optional[str]]:
     """Step 1: turn the buyer's prose into raw search criteria."""
     try:
         prompt = build_parse_prompt(query, vocabulary)
     except (KeyError, TypeError, ValueError) as error:
         logger.warning("Could not build the parse prompt: %s", error)
         return None, f"Could not build the prompt ({type(error).__name__}: {error})"
-    return generate_validated(prompt, validate_parse_response, cache)
+    return generate_validated(prompt, validate_parse_response, cache, on_attempt=on_attempt)
 
 
 def analyse_results(criteria: dict, stats: dict, relaxation: list[dict],
-                    cache: dict) -> tuple[Optional[dict], Optional[str]]:
+                    cache: dict, on_attempt: Optional[Callable[[int], None]] = None
+                    ) -> tuple[Optional[dict], Optional[str]]:
     """Steps 3 and 4: identify the binding requirement and explain the results."""
     try:
         prompt = build_analysis_prompt(criteria, stats, relaxation)
     except (KeyError, TypeError, ValueError) as error:
         logger.warning("Could not build the analysis prompt: %s", error)
         return None, f"Could not build the prompt ({type(error).__name__}: {error})"
-    return generate_validated(prompt, validate_analysis_response, cache)
+    return generate_validated(prompt, validate_analysis_response, cache, on_attempt=on_attempt)

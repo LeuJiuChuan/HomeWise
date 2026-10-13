@@ -4,10 +4,63 @@ Layer 1 of the pipeline. All print() and input() calls in the project live here.
 It formats results but never decides anything about them.
 """
 
+import contextlib
+import sys
+import threading
+
+
 MIN_QUERY_LENGTH = 40 #minimum length of query
 LINE = "-" * 64
 DISCLAIMER = ("These are completed sales (indicative only), not current listings. "
               "This is a reference for setting expectations, not a valuation or financial advice.")
+
+
+@contextlib.contextmanager
+def ai_progress(interval=0.4):
+    """Yield an attempt callback and animate until the AI operation finishes.
+
+    Start on the first real attempt so cached responses need no loading line.
+    Redirected output gets one plain line per attempt instead of animation.
+    """
+    stream = sys.stdout
+    animated = stream.isatty()
+    stop = threading.Event()
+    lock = threading.Lock()
+    state = {"label": "", "dots": 1, "width": 0}
+    worker = None
+
+    def render():
+        text = state["label"] + "." * state["dots"]
+        state["width"] = max(state["width"], len(text))
+        print("\r" + text.ljust(state["width"]), end="", flush=True, file=stream)
+
+    def animate():
+        while not stop.wait(interval):
+            with lock:
+                state["dots"] = state["dots"] % 3 + 1
+                render()
+
+    def show_attempt(attempt):
+        nonlocal worker
+        label = "Loading" if attempt == 1 else f"Retrying({attempt - 1})"
+        if not animated:
+            print(label + "...", flush=True, file=stream)
+            return
+        with lock:
+            state["label"] = label
+            state["dots"] = 1
+            render()
+        if worker is None:
+            worker = threading.Thread(target=animate, name="ai-progress", daemon=True)
+            worker.start()
+
+    try:
+        yield show_attempt
+    finally:
+        stop.set()
+        if worker is not None:
+            worker.join()
+            print("\r" + " " * state["width"] + "\r", end="", flush=True, file=stream)
 
 
 def read_line(prompt): #shows prompt and returns what the user typed

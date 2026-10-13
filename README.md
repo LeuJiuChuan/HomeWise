@@ -27,6 +27,11 @@ The menu offers new searches, past searches and quit. Confirm the parsed
 criteria before a search runs. Results and cached AI responses are saved as
 `results.json` and `ai_cache.json` in the data directory.
 
+During AI calls, the terminal cycles one to three dots after `Loading`.
+Retries show `Retrying(1)` and `Retrying(2)`, including any retry wait.
+Each AI step allows three calls in total. Redirected output uses plain status
+lines instead of animation.
+
 ## Validate and test locally
 
 ```sh
@@ -37,6 +42,8 @@ python -m tests.test_scripts
 The test runner discovers function-based manager tests. The logic tests require
 `data/ai_test_results.json`, which must be supplied before running the full
 suite. Run the I/O checks separately with `python io_manager_testscript.py`.
+Run the AI retry checks with `python test_ai_retry.py`; these fake the AI
+responses and waits, so no API key is needed.
 Project code and tests use functions without defining custom classes.
 
 ## Run with Docker
