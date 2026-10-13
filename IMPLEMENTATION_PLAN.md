@@ -2,7 +2,7 @@
 
 Create `main.py` as the command line entry point for the existing four managers,
 following the supplied old main program. It will coordinate calls and pass data
-between managers. The existing `app.py` starts the separate landing page server.
+between managers. The application runs entirely in the terminal, including in Docker.
 
 ## Manager responsibilities
 

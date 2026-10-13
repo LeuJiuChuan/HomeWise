@@ -13,3 +13,6 @@ tests
 .env.*
 *.tar
 ci-images
+data/app.log
+data/results.json
+data/ai_cache.json
