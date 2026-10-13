@@ -10,6 +10,27 @@ From the project folder, run `python app.py` (or `py app.py` on Windows), then o
 
 The buyer query and assessment preview are visual only. No analysis or submission is connected yet.
 
+## Run the command line advisor
+
+`main.py` coordinates `io_manager`, `ai_manager`, `data_manager` and
+`logic_manager` for new searches and saved search history. The detailed flow is
+in [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
+
+Place the resale transaction CSV at `data/resale_flat_prices.csv`. Its required
+columns are listed in `data_manager.REQUIRED_COLUMNS`. You can set `HDB_DATA_PATH`
+to use another CSV and `HDB_DATA_DIR` to choose where results, the AI cache and
+logs are saved. Searches use the latest 12 months available in the CSV.
+
+Install the Gemini dependency with `python -m pip install google-genai`, set
+`GEMINI_API_KEY` in your environment, then run `python main.py` (or `py main.py`
+on Windows). `GEMINI_MODEL` optionally overrides the AI manager's default model.
+The menu offers new searches, past searches and quit. Confirm the parsed criteria
+before a search runs. Results and cached AI responses are saved as
+`results.json` and `ai_cache.json` in the data directory.
+
+Run the command line integration checks with `python -m tests.test_main`.
+They use temporary data and simulated AI responses without contacting Gemini.
+
 ## Validate and test locally
 
 Use Python 3.14 (the same version used in CI and Docker) and Node.js 22:
