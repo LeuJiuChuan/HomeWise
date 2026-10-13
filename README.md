@@ -1,85 +1,103 @@
-# AI-HDB Resale Price Advisor
+﻿# AI-HDB Resale Price Advisor
 
-Static landing page skeleton for Team 8's HDB resale price advisor.
+Team 8's command line HDB resale price advisor. `main.py` coordinates
+`io_manager`, `ai_manager`, `data_manager` and `logic_manager` for new searches
+and saved search history. The detailed flow is in
+[IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 
 ## Run locally
 
-From the project folder, run `python app.py` (or `py app.py` on Windows), then open http://127.0.0.1:8000.
+Use Python 3.14 (the same version used in CI and Docker):
 
-`app.py` is the entry point. It imports `serve_webpage` from `webpage_server.py`, which serves `index.html` and its linked `styles.css` and `background.js` files.
+```sh
+python -m pip install -r requirements.txt
+python main.py
+```
 
-The buyer query and assessment preview are visual only. No analysis or submission is connected yet.
+On Windows, you can replace `python` with `py`. Set `GEMINI_API_KEY` in your
+environment before running searches. `GEMINI_MODEL` optionally overrides the
+AI manager's default model.
+
+The included transaction CSV is `data/resale_flat_prices.csv`. Its required
+columns are listed in `data_manager.REQUIRED_COLUMNS`. Set `HDB_DATA_PATH`
+to use another CSV and `HDB_DATA_DIR` to choose where results, the AI cache and
+logs are saved. Searches use the latest 12 months available in the CSV.
+
+The menu offers new searches, past searches and quit. Confirm the parsed
+criteria before a search runs. Results and cached AI responses are saved as
+`results.json` and `ai_cache.json` in the data directory.
 
 ## Validate and test locally
 
-Use Python 3.14 (the same version used in CI and Docker) and Node.js 22:
-
 ```sh
-python -m compileall -q app.py webpage_server.py logic_manager.py tests
-node --check background.js
+python -m compileall -q main.py docker_entrypoint.py io_manager.py ai_manager.py data_manager.py logic_manager.py io_manager_testscript.py tests
 python -m tests.test_scripts
 ```
 
-On Windows, you can replace `python` with `py`. For now, the test script only
-prints `1 Smoke test passed`. Future tests will check app functions using
-hardcoded data. No additional Python packages are needed.
+The test runner discovers function-based manager tests. The logic tests require
+`data/ai_test_results.json`, which must be supplied before running the full
+suite. Run the I/O checks separately with `python io_manager_testscript.py`.
 Project code and tests use functions without defining custom classes.
 
-## Run the entire web app with Docker
+## Run with Docker
 
-With Docker running, build and start the app from this folder:
+Push your committed changes to a CI-enabled branch to build the image using
+the repository's `GEMINI_API_KEY` secret:
 
 ```sh
-docker build -t homewise:latest .
-docker run --rm -p 127.0.0.1:8000:8000 homewise:latest
+git push origin HEAD
 ```
 
-Open http://127.0.0.1:8000. The image includes the Python server, HTML, CSS, and
-JavaScript. Press Ctrl+C to stop it. Docker sets `HOST=0.0.0.0` so the server
-is reachable through the published port; running `python app.py` directly
-continues to listen on `127.0.0.1` by default.
+Wait for the GitHub Actions workflow to finish and publish its generated image
+commit. Then, with Docker running, load and start the image from this folder:
+
+```sh
+git pull --ff-only
+docker load -i ci-images/homewise-image.tar.gz
+docker run --rm -it -v homewise-data:/app/data homewise:latest
+```
+
+Docker initializes a new named volume with the image's bundled CSV. Existing
+volumes retain their own dataset and saved files.
 
 ## CI/CD workflow
 
-`.github/workflows/ci.yml` runs whenever `main` receives a push, including merges
-from another branch using merge commits, squash merges, or rebase merges. Direct
-pushes to `main` also trigger it.
+`.github/workflows/ci.yml` runs on pushes to `main`, `JunFeng-2602376` and
+`JunFeng-2602376-Integration`,
+including merges. It validates Python syntax and runs the manager tests, then
+builds the CLI image and checks that it starts and exits through menu option 3.
 
-Pushes to `JunFeng-2602376` also run the full workflow, including the Docker
-build and image artifact upload after validation and testing pass.
+The build requires the `GEMINI_API_KEY` repository secret. BuildKit passes it
+to the build without placing its value in the Dockerfile or command line.
+The image deliberately stores it in `/app/.gemini_api_key`; the entry point
+loads it into the CLI environment. CI rebuilds without cache to pick up key
+rotations and verifies availability without printing the key or calling Gemini.
+Anyone who can download the image artifact or repository archive can extract
+the embedded key. Rotating the secret requires rebuilding the image; old
+images retain the old key until that key is revoked.
 
-1. Validate Python and JavaScript syntax.
-2. Run the single smoke test.
-3. If validation and testing pass, build the Docker image.
-4. Save the image as the `homewise-docker-image` artifact, retained for seven days.
-   The image is tagged `homewise:latest`.
-5. Compress the image and commit `ci-images/homewise-image.tar.gz` to the branch
-   that triggered the build. The generated commit includes `[skip ci]` to avoid
-   another CI run. If the branch already has newer commits, this run leaves
-   publication to the newer workflow run.
+Successful builds save the `homewise:latest` image as the
+`homewise-docker-image` artifact, retained for seven days. The workflow also
+compresses the image and commits `ci-images/homewise-image.tar.gz` to the
+triggering branch. The generated commit includes `[skip ci]` to avoid another
+CI run. If newer commits exist, publication is left to the newer workflow run.
 
-After pulling the generated commit, run the image directly from the repository:
+After pulling a generated image, run:
 
 ```sh
 docker load -i ci-images/homewise-image.tar.gz
-docker run --rm -p 127.0.0.1:8000:8000 homewise:latest
+docker run --rm -it -v homewise-data:/app/data homewise:latest
 ```
 
-The build job uses `GITHUB_TOKEN` with `contents: write`. Branch protection or
-repository policies must permit the bot to push; the workflow does not bypass
-those rules. GitHub blocks files larger than 100 MiB, so publication fails with
-a clear message if the compressed image reaches that limit. The downloadable
-artifact remains available in that case.
-
-To run an image built by CI, open the successful workflow run in GitHub's
-**Actions** tab, download `homewise-docker-image`, and extract the ZIP. From the
-extracted folder run:
+Alternatively, download `homewise-docker-image` from a successful GitHub
+Actions run, extract the ZIP, and run:
 
 ```sh
 docker load -i homewise-image.tar
-docker run --rm -p 127.0.0.1:8000:8000 homewise:latest
+docker run --rm -it -v homewise-data:/app/data homewise:latest
 ```
 
-The workflow builds and provides a downloadable image; running the container
-locally is a manual step. No registry credentials or deployment secrets are
-required. Commit and push these files to enable the workflow in GitHub.
+The build job uses `GITHUB_TOKEN` with `contents: write`. Repository policies
+must permit the bot to push. GitHub blocks files larger than 100 MiB; if the
+compressed image reaches that limit, publication fails and the downloadable
+artifact remains available. Running the container locally is a manual step.
