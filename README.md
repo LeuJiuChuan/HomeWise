@@ -41,18 +41,17 @@ Project code and tests use functions without defining custom classes.
 
 ## Run with Docker
 
-Push your committed changes to a CI-enabled branch to build the image using
-the repository's `GEMINI_API_KEY` secret:
+Push your committed changes to a CI-enabled branch
 
 ```sh
-git push origin HEAD
+git push
 ```
 
 Wait for the GitHub Actions workflow to finish and publish its generated image
 commit. Then, with Docker running, load and start the image from this folder:
 
 ```sh
-git pull --ff-only
+git pull
 docker load -i ci-images/homewise-image.tar.gz
 docker run --rm -it -v homewise-data:/app/data homewise:latest
 ```
