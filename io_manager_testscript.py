@@ -309,13 +309,48 @@ def test_result_no_matches_shows_relaxation():
 # ---------------------------------------------------------------------------
  
 def test_past_filter_values():
-    value, _ = run(io_manager.prompt_past_filter, ["  PUNGGOL ", "", "Achievable"])
-    assert value == {"town": "PUNGGOL", "flat_type": "", "label": "Achievable"}
+    value, out = run(io_manager.prompt_past_filter, ["  PUNGGOL ", " 4 ROOM  "])
+    assert value == {"town": "PUNGGOL", "flat_type": "4 ROOM"}
+    assert out.count("Filter by") == 2
+    assert "Filter by outcome" not in out
+
+
+def test_past_filter_blank_values():
+    for inputs, expected in [
+        (["PUNGGOL", ""], {"town": "PUNGGOL", "flat_type": ""}),
+        (["", "4 ROOM"], {"town": "", "flat_type": "4 ROOM"}),
+        (["  ", "  "], {"town": "", "flat_type": ""}),
+    ]:
+        value, _ = run(io_manager.prompt_past_filter, inputs)
+        assert value == expected
  
  
 def test_past_filter_ctrl_c_gives_blanks():
-    value, _ = run(io_manager.prompt_past_filter, [KeyboardInterrupt, EOFError, EOFError])
-    assert value == {"town": "", "flat_type": "", "label": ""}
+    value, _ = run(io_manager.prompt_past_filter, [KeyboardInterrupt, EOFError])
+    assert value == {"town": "", "flat_type": ""}
+
+
+def test_summarise_criteria():
+    assert io_manager.summarise_criteria(sample_criteria()) == (
+        "ANG MO KIO | 3 ROOM, 4 ROOM | storey 7-any | min 60 sqm | "
+        "lease 50+ yrs | $260,000 to $350,000"
+    )
+    assert io_manager.summarise_criteria({}) == ""
+    assert io_manager.summarise_criteria({"max_storey": 9, "max_price": 350000}) == (
+        "storey any-9 | any to $350,000"
+    )
+    assert io_manager.summarise_criteria({"min_price": 260000}) == "$260,000 to any"
+
+
+def test_past_results_criteria_heading():
+    entries = [{"query": LONG_QUERY, "criteria": sample_criteria(),
+                "result": sample_result()}]
+    _, out = run(io_manager.show_past_results, [], entries)
+    assert (
+        "1. ANG MO KIO | 3 ROOM, 4 ROOM | storey 7-any | min 60 sqm | "
+        "lease 50+ yrs | $260,000 to $350,000\n"
+    ) in out
+    assert LONG_QUERY not in out
  
  
 def test_past_results_empty():
@@ -367,7 +402,10 @@ TESTS = [
     test_result_thin_evidence_hides_price,
     test_result_no_matches_shows_relaxation,
     test_past_filter_values,
+    test_past_filter_blank_values,
     test_past_filter_ctrl_c_gives_blanks,
+    test_summarise_criteria,
+    test_past_results_criteria_heading,
     test_past_results_empty,
     test_past_results_list,
 ]
@@ -389,4 +427,3 @@ def main():
  
 if __name__ == "__main__":
     main()
- 
