@@ -1,0 +1,118 @@
+{
+  "vocabulary": {"towns":["ANG MO KIO","PUNGGOL"],"flat_types":["3 ROOM","4 ROOM"],"storey_bands":[]},
+  "statistics": {
+    "2sales_75years": {"count":2,"price":{"min":300000,"p25":350000,"median":400000,"p75":450000,"max":500000},"price_per_sqm":{"p25":6900,"median":7300,"p75":7800},"median_floor_area_sqm":93,"median_lease_years":75,"common_town":"PUNGGOL","common_flat_type":"4 ROOM","common_flat_model":"Model A","typical_storey_band":"07 TO 09","representative":{"month":"2026-08","town":"PUNGGOL","flat_type":"4 ROOM","block":"100","street_name":"PUNGGOL FIELD","storey_range":"07 TO 09","floor_area_sqm":93,"remaining_lease":"90 years","resale_price":400000}},
+    "0sales_75years": {"count":0},
+    "3sales_75years": {"count":3,"price":{"min":300000,"p25":350000,"median":400000,"p75":450000,"max":500000},"price_per_sqm":{"p25":6900,"median":7300,"p75":7800},"median_floor_area_sqm":93,"median_lease_years":75,"common_town":"PUNGGOL","common_flat_type":"4 ROOM","common_flat_model":"Model A","typical_storey_band":"07 TO 09","representative":{"month":"2026-08","town":"PUNGGOL","flat_type":"4 ROOM","block":"100","street_name":"PUNGGOL FIELD","storey_range":"07 TO 09","floor_area_sqm":93,"remaining_lease":"90 years","resale_price":400000}},
+    "25sales_55years": {"count":25,"price":{"min":300000,"p25":350000,"median":400000,"p75":450000,"max":500000},"price_per_sqm":{"p25":6900,"median":7300,"p75":7800},"median_floor_area_sqm":93,"median_lease_years":55,"common_town":"PUNGGOL","common_flat_type":"4 ROOM","common_flat_model":"Model A","typical_storey_band":"07 TO 09","representative":{"month":"2026-08","town":"PUNGGOL","flat_type":"4 ROOM","block":"100","street_name":"PUNGGOL FIELD","storey_range":"07 TO 09","floor_area_sqm":93,"remaining_lease":"90 years","resale_price":400000}},
+    "15sales_75years": {"count":15,"price":{"min":300000,"p25":350000,"median":400000,"p75":450000,"max":500000},"price_per_sqm":{"p25":6900,"median":7300,"p75":7800},"median_floor_area_sqm":93,"median_lease_years":75,"common_town":"PUNGGOL","common_flat_type":"4 ROOM","common_flat_model":"Model A","typical_storey_band":"07 TO 09","representative":{"month":"2026-08","town":"PUNGGOL","flat_type":"4 ROOM","block":"100","street_name":"PUNGGOL FIELD","storey_range":"07 TO 09","floor_area_sqm":93,"remaining_lease":"90 years","resale_price":400000}},
+    "20sales_75years": {"count":20,"price":{"min":300000,"p25":350000,"median":400000,"p75":450000,"max":500000},"price_per_sqm":{"p25":6900,"median":7300,"p75":7800},"median_floor_area_sqm":93,"median_lease_years":75,"common_town":"PUNGGOL","common_flat_type":"4 ROOM","common_flat_model":"Model A","typical_storey_band":"07 TO 09","representative":{"month":"2026-08","town":"PUNGGOL","flat_type":"4 ROOM","block":"100","street_name":"PUNGGOL FIELD","storey_range":"07 TO 09","floor_area_sqm":93,"remaining_lease":"90 years","resale_price":400000}},
+    "12sales_75years": {"count":12,"price":{"min":300000,"p25":350000,"median":400000,"p75":450000,"max":500000},"price_per_sqm":{"p25":6900,"median":7300,"p75":7800},"median_floor_area_sqm":93,"median_lease_years":75,"common_town":"PUNGGOL","common_flat_type":"4 ROOM","common_flat_model":"Model A","typical_storey_band":"07 TO 09","representative":{"month":"2026-08","town":"PUNGGOL","flat_type":"4 ROOM","block":"100","street_name":"PUNGGOL FIELD","storey_range":"07 TO 09","floor_area_sqm":93,"remaining_lease":"90 years","resale_price":400000}},
+    "10sales_75years": {"count":10,"price":{"min":300000,"p25":350000,"median":400000,"p75":450000,"max":500000},"price_per_sqm":{"p25":6900,"median":7300,"p75":7800},"median_floor_area_sqm":93,"median_lease_years":75,"common_town":"PUNGGOL","common_flat_type":"4 ROOM","common_flat_model":"Model A","typical_storey_band":"07 TO 09","representative":{"month":"2026-08","town":"PUNGGOL","flat_type":"4 ROOM","block":"100","street_name":"PUNGGOL FIELD","storey_range":"07 TO 09","floor_area_sqm":93,"remaining_lease":"90 years","resale_price":400000}}
+  },
+  "analyses": {
+    "price_0.9": {"binding_constraint":{"criterion":"price","explanation":"Sample explanation."},"profile_summary":"Sample profile.","pros":[{"point":"Large flats","figure":"median 93 sqm"}],"cons":[{"point":"High price","figure":"median $400,000"}],"confidence":0.9,"reasoning":"Sample reasoning."},
+    "town_0.9": {"binding_constraint":{"criterion":"town","explanation":"Sample explanation."},"profile_summary":"Sample profile.","pros":[{"point":"Large flats","figure":"median 93 sqm"}],"cons":[{"point":"High price","figure":"median $400,000"}],"confidence":0.9,"reasoning":"Sample reasoning."},
+    "lease_0.9": {"binding_constraint":{"criterion":"lease","explanation":"Sample explanation."},"profile_summary":"Sample profile.","pros":[{"point":"Large flats","figure":"median 93 sqm"}],"cons":[{"point":"High price","figure":"median $400,000"}],"confidence":0.9,"reasoning":"Sample reasoning."},
+    "none_0.9": {"binding_constraint":{"criterion":"none","explanation":"Sample explanation."},"profile_summary":"Sample profile.","pros":[{"point":"Large flats","figure":"median 93 sqm"}],"cons":[{"point":"High price","figure":"median $400,000"}],"confidence":0.9,"reasoning":"Sample reasoning."},
+    "none_0.3": {"binding_constraint":{"criterion":"none","explanation":"Sample explanation."},"profile_summary":"Sample profile.","pros":[{"point":"Large flats","figure":"median 93 sqm"}],"cons":[{"point":"High price","figure":"median $400,000"}],"confidence":0.3,"reasoning":"Sample reasoning."}
+  },
+  "relaxations": {
+    "none": [],
+    "price": [{"criterion":"price","firm":true,"matches_if_relaxed":40,"median_price":400000,"median_lease_years":80,"median_floor_area_sqm":93,"typical_storey_band":"07 TO 09"}],
+    "town": [{"criterion":"town","firm":true,"matches_if_relaxed":30,"median_price":400000,"median_lease_years":80,"median_floor_area_sqm":93,"typical_storey_band":"07 TO 09"}],
+    "lease": [{"criterion":"lease","firm":true,"matches_if_relaxed":40,"median_price":400000,"median_lease_years":80,"median_floor_area_sqm":93,"typical_storey_band":"07 TO 09"}]
+  },
+  "cases": [
+    {
+      "name": "budget_unrealistic",
+      "ai_criteria": {"towns":["PUNGGOL"],"flat_types":["4 ROOM"],"min_price":null,"max_price":350000,"firm":["price"],"unresolved":[]},
+      "statistics": "2sales_75years",
+      "analysis": "price_0.9",
+      "relaxation": "price",
+      "evidence_count": 40,
+      "expected": {"number":350000,"criteria":{"towns":["PUNGGOL"],"flat_types":["4 ROOM"],"unresolved":[],"min_storey":null,"max_storey":null,"min_area":null,"max_area":null,"min_lease_years":null,"min_price":null,"max_price":350000,"firm":["price"]},"notes":[],"error":null,"active_criteria":["town","flat_type","price"],"needs_relaxation":true,"confidence":0.9,"confidence_cause":"the AI judged the result to be uncertain","assessment":{"label":"Budget unrealistic","shortfall":50000,"confidence":0.9,"match_count":2,"relaxation_triggered":true}}
+    },
+    {
+      "name": "no_matches",
+      "ai_criteria": {"towns":["PUNGGOL"],"flat_types":["4 ROOM"],"max_price":null,"firm":[],"unresolved":[]},
+      "statistics": "0sales_75years",
+      "analysis": "town_0.9",
+      "relaxation": "town",
+      "evidence_count": 30,
+      "expected": {"number":null,"criteria":{"towns":["PUNGGOL"],"flat_types":["4 ROOM"],"unresolved":[],"min_storey":null,"max_storey":null,"min_area":null,"max_area":null,"min_lease_years":null,"min_price":null,"max_price":null,"firm":[]},"notes":[],"error":null,"active_criteria":["town","flat_type"],"needs_relaxation":true,"confidence":0.9,"confidence_cause":"the AI judged the result to be uncertain","assessment":{"label":"No matches","price_range":null,"confidence":0.9,"match_count":0,"relaxation_triggered":true}}
+    },
+    {
+      "name": "thin_evidence",
+      "ai_criteria": {"towns":["PUNGGOL"],"flat_types":["4 ROOM"],"min_price":null,"max_price":350000,"firm":["price"],"unresolved":[]},
+      "statistics": "3sales_75years",
+      "analysis": "lease_0.9",
+      "relaxation": "lease",
+      "evidence_count": 40,
+      "expected": {"number":350000,"criteria":{"towns":["PUNGGOL"],"flat_types":["4 ROOM"],"unresolved":[],"min_storey":null,"max_storey":null,"min_area":null,"max_area":null,"min_lease_years":null,"min_price":null,"max_price":350000,"firm":["price"]},"notes":[],"error":null,"active_criteria":["town","flat_type","price"],"needs_relaxation":true,"confidence":0.9,"confidence_cause":"the AI judged the result to be uncertain","assessment":{"label":"Insufficient data","price_range":null,"profile":null,"confidence":0.9,"match_count":3,"relaxation_triggered":true}}
+    },
+    {
+      "name": "short_lease_advisory",
+      "ai_criteria": {"towns":["PUNGGOL"],"flat_types":["4 ROOM"],"min_price":null,"max_price":350000,"firm":["price"],"unresolved":[]},
+      "statistics": "25sales_55years",
+      "analysis": "none_0.9",
+      "relaxation": "none",
+      "evidence_count": 25,
+      "expected": {"number":350000,"criteria":{"towns":["PUNGGOL"],"flat_types":["4 ROOM"],"unresolved":[],"min_storey":null,"max_storey":null,"min_area":null,"max_area":null,"min_lease_years":null,"min_price":null,"max_price":350000,"firm":["price"]},"notes":[],"error":null,"active_criteria":["town","flat_type","price"],"needs_relaxation":false,"confidence":0.9,"confidence_cause":"the AI judged the result to be uncertain","assessment":{"label":"Achievable","flags":["Lease advisory: median remaining lease of matching flats is under 60 years."],"confidence":0.9,"match_count":25,"relaxation_triggered":false}}
+    },
+    {
+      "name": "ai_unavailable",
+      "ai_criteria": {"towns":["PUNGGOL"],"flat_types":["4 ROOM"],"min_price":null,"max_price":350000,"firm":["price"],"unresolved":[]},
+      "statistics": "15sales_75years",
+      "analysis": null,
+      "relaxation": "none",
+      "evidence_count": 15,
+      "expected": {"number":350000,"criteria":{"towns":["PUNGGOL"],"flat_types":["4 ROOM"],"unresolved":[],"min_storey":null,"max_storey":null,"min_area":null,"max_area":null,"min_lease_years":null,"min_price":null,"max_price":350000,"firm":["price"]},"notes":[],"error":null,"active_criteria":["town","flat_type","price"],"needs_relaxation":false,"confidence":0,"confidence_cause":"the AI analysis was unavailable","assessment":{"label":"Low confidence","pros":[],"cons":[],"reasoning":"","caveats":["The AI analysis could not be completed, so no assessment is given."],"confidence":0,"match_count":15,"relaxation_triggered":false}}
+    },
+    {
+      "name": "ai_unsure",
+      "ai_criteria": {"towns":["PUNGGOL"],"flat_types":["4 ROOM"],"min_price":null,"max_price":350000,"firm":["price"],"unresolved":[]},
+      "statistics": "15sales_75years",
+      "analysis": "none_0.3",
+      "relaxation": "none",
+      "evidence_count": 15,
+      "expected": {"number":350000,"criteria":{"towns":["PUNGGOL"],"flat_types":["4 ROOM"],"unresolved":[],"min_storey":null,"max_storey":null,"min_area":null,"max_area":null,"min_lease_years":null,"min_price":null,"max_price":350000,"firm":["price"]},"notes":[],"error":null,"active_criteria":["town","flat_type","price"],"needs_relaxation":false,"confidence":0.3,"confidence_cause":"the AI judged the result to be uncertain","assessment":{"label":"Low confidence","reasoning":"","confidence":0.3,"match_count":15,"relaxation_triggered":false}}
+    },
+    {
+      "name": "achievable",
+      "ai_criteria": {"towns":["punggol"],"flat_types":["4 ROOM"],"max_price":"500000","firm":["price"],"unresolved":[]},
+      "statistics": "20sales_75years",
+      "analysis": "none_0.9",
+      "relaxation": "none",
+      "evidence_count": 20,
+      "expected": {"number":500000,"criteria":{"towns":["PUNGGOL"],"flat_types":["4 ROOM"],"unresolved":[],"min_storey":null,"max_storey":null,"min_area":null,"max_area":null,"min_lease_years":null,"min_price":null,"max_price":500000,"firm":["price"]},"notes":[],"error":null,"active_criteria":["town","flat_type","price"],"needs_relaxation":false,"confidence":0.9,"confidence_cause":"the AI judged the result to be uncertain","assessment":{"label":"Achievable","flags":[],"confidence":0.9,"match_count":20,"relaxation_triggered":false}}
+    },
+    {
+      "name": "tight_but_viable",
+      "ai_criteria": {"towns":["PUNGGOL"],"flat_types":["4 ROOM"],"min_price":null,"max_price":350000,"firm":["price"],"unresolved":[]},
+      "statistics": "12sales_75years",
+      "analysis": "none_0.9",
+      "relaxation": "none",
+      "evidence_count": 12,
+      "expected": {"number":350000,"criteria":{"towns":["PUNGGOL"],"flat_types":["4 ROOM"],"unresolved":[],"min_storey":null,"max_storey":null,"min_area":null,"max_area":null,"min_lease_years":null,"min_price":null,"max_price":350000,"firm":["price"]},"notes":[],"error":null,"active_criteria":["town","flat_type","price"],"needs_relaxation":false,"confidence":0.9,"confidence_cause":"the AI judged the result to be uncertain","assessment":{"label":"Tight but viable","confidence":0.9,"match_count":12,"relaxation_triggered":false}}
+    },
+    {
+      "name": "invalid_bounds",
+      "ai_criteria": {"towns":["PUNGGOL"],"flat_types":["4 ROOM"],"min_storey":10,"max_storey":3,"min_area":5000,"max_price":5,"firm":["price","storey"],"unresolved":[]},
+      "statistics": "10sales_75years",
+      "analysis": "none_0.9",
+      "relaxation": "none",
+      "evidence_count": 10,
+      "expected": {"number":5,"criteria":{"towns":["PUNGGOL"],"flat_types":["4 ROOM"],"unresolved":["min_area","max_price","min_storey/max_storey"],"min_storey":null,"max_storey":null,"min_area":null,"max_area":null,"min_lease_years":null,"min_price":null,"max_price":null,"firm":[]},"notes":["Ignored min area 5000: outside 10 to 400.","Ignored max price 5: outside 10000 to 1e+07.","Ignored min_storey and max_storey: minimum is above maximum."],"error":null,"active_criteria":["town","flat_type"],"needs_relaxation":false,"confidence":0.4,"confidence_cause":"some parts of the request could not be matched to the data","assessment":{"label":"Low confidence","reasoning":"","confidence":0.4,"match_count":10,"relaxation_triggered":false}}
+    },
+    {
+      "name": "no_usable_criteria",
+      "ai_criteria": {"towns":["ATLANTIS"],"max_price":true,"firm":[],"unresolved":[]},
+      "statistics": "0sales_75years",
+      "analysis": "none_0.9",
+      "relaxation": "none",
+      "evidence_count": 0,
+      "expected": {"number":null,"criteria":{"towns":[],"flat_types":[],"unresolved":["town 'ATLANTIS'"],"min_storey":null,"max_storey":null,"min_area":null,"max_area":null,"min_lease_years":null,"min_price":null,"max_price":null,"firm":[]},"notes":["Ignored unknown town 'ATLANTIS'."],"error":"No usable search criteria were found in the request.","active_criteria":[],"needs_relaxation":true,"confidence":0,"confidence_cause":"few transactions support this result","assessment":{"label":"No matches","price_range":null,"confidence":0,"match_count":0,"relaxation_triggered":true}}
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 """Test only logic_manager using 10 saved AI search scenarios.
 
 Run: python test_logic.py
-All inputs and expected outcomes are hardcoded in ai_test_results.json.
+All inputs and expected outcomes are hardcoded in data/ai_test_results.json.
 """
 import argparse
 import json
@@ -12,7 +12,7 @@ import logic_manager
 
 parser = argparse.ArgumentParser(description="Test logic_manager with saved AI responses.")
 parser.add_argument("--fixtures", type=Path,
-                    default=Path(__file__).with_name("ai_test_results.json"))
+                    default=Path(__file__).resolve().parents[1] / "data" / "ai_test_results.json")
 args = parser.parse_args()
 with args.fixtures.open(encoding="utf-8") as fixture_file:
     AI_RESULTS = json.load(fixture_file)
