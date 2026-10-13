@@ -41,33 +41,20 @@ Project code and tests use functions without defining custom classes.
 
 ## Run with Docker
 
-With Docker running, build and start the CLI from this folder:
+Push your committed changes to a CI-enabled branch to build the image using
+the repository's `GEMINI_API_KEY` secret:
 
 ```sh
-docker build -t homewise:latest .
-docker run --rm -it -e GEMINI_API_KEY homewise:latest
+git push origin HEAD
 ```
 
-Set `GEMINI_API_KEY` in your host environment first; `-e GEMINI_API_KEY` passes
-it into the container. Local builds omit the key by default. To embed the host
-environment key in a local build, use:
+Wait for the GitHub Actions workflow to finish and publish its generated image
+commit. Then, with Docker running, load and start the image from this folder:
 
 ```sh
-docker build --no-cache --secret id=GEMINI_API_KEY,env=GEMINI_API_KEY -t homewise:latest .
-```
-
-Images built by CI already include the repository secret and can run without
-`-e GEMINI_API_KEY`. A runtime key overrides the embedded key.
-To override the AI model, also pass `-e GEMINI_MODEL`
-after setting it on the host. The image includes the CLI managers, Gemini SDK
-and transaction CSV. Use menu option 3 to quit.
-
-The container runs as a non-root user with a writable `/app/data` directory.
-To keep search history, cached responses and logs between runs, use a named
-volume:
-
-```sh
-docker run --rm -it -e GEMINI_API_KEY -v homewise-data:/app/data homewise:latest
+git pull --ff-only
+docker load -i ci-images/homewise-image.tar.gz
+docker run --rm -it -v homewise-data:/app/data homewise:latest
 ```
 
 Docker initializes a new named volume with the image's bundled CSV. Existing
@@ -101,9 +88,6 @@ After pulling a generated image, run:
 docker load -i ci-images/homewise-image.tar.gz
 docker run --rm -it -v homewise-data:/app/data homewise:latest
 ```
-
-The old landing page image has been removed. The CLI archive will be generated
-by the next successful workflow run.
 
 Alternatively, download `homewise-docker-image` from a successful GitHub
 Actions run, extract the ZIP, and run:
