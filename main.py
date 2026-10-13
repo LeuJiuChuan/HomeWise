@@ -40,13 +40,17 @@ def setup_logging():
 def run_search(query: str, recent: list[dict], vocabulary: dict, cache: dict,
                results: list[dict], window: tuple[str, str]):
     """Run one confirmed search; return a retry or the updated saved results."""
+    # AI Manager prompts AI API to parse user query into raw_criteria
     raw_criteria, error = ai_manager.parse_query(query, vocabulary, cache)
+    # If theres an issue, return the retry status and get user to prompt again
     if error:
         io_manager.show_error(
             f"Could not understand the request right now ({error}). Please try again."
         )
         return "retry", results
 
+
+    # logic mangager checks if parsed AI data matches dataset entries and marks unknown values as unresolved
     criteria, notes, problem = logic_manager.validate_criteria(raw_criteria, vocabulary)
     for note in notes:
         io_manager.show_warning(note)
@@ -72,8 +76,8 @@ def run_search(query: str, recent: list[dict], vocabulary: dict, cache: dict,
             f"AI analysis unavailable ({ai_error}). Showing the search figures only."
         )
     result = logic_manager.assess_result(criteria, stats, relaxation, analysis)
-    io_manager.show_result(result, window)
-
+    
+    # Store results with data manager
     entry = {
         "query_id": data_manager.make_query_id(query),
         "query": query,
@@ -87,6 +91,11 @@ def run_search(query: str, recent: list[dict], vocabulary: dict, cache: dict,
     ):
         if message:
             io_manager.show_warning(message)
+
+    # Display final results to user
+    io_manager.show_result(result, window)
+
+
     return "done", results
 
 
