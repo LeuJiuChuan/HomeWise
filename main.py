@@ -41,7 +41,10 @@ def run_search(query: str, recent: list[dict], vocabulary: dict, cache: dict,
                results: list[dict], window: tuple[str, str]):
     """Run one confirmed search; return a retry or the updated saved results."""
     # AI Manager prompts AI API to parse user query into raw_criteria
-    raw_criteria, error = ai_manager.parse_query(query, vocabulary, cache)
+    with io_manager.ai_progress() as on_attempt:
+        raw_criteria, error = ai_manager.parse_query(
+            query, vocabulary, cache, on_attempt=on_attempt
+        )
     # If theres an issue, return the retry status and get user to prompt again
     if error:
         io_manager.show_error(
@@ -70,7 +73,10 @@ def run_search(query: str, recent: list[dict], vocabulary: dict, cache: dict,
             recent, criteria, logic_manager.active_criteria(criteria)
         )
 
-    analysis, ai_error = ai_manager.analyse_results(criteria, stats, relaxation, cache)
+    with io_manager.ai_progress() as on_attempt:
+        analysis, ai_error = ai_manager.analyse_results(
+            criteria, stats, relaxation, cache, on_attempt=on_attempt
+        )
     if ai_error:
         io_manager.show_warning(
             f"AI analysis unavailable ({ai_error}). Showing the search figures only."

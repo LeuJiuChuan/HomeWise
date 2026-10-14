@@ -4,10 +4,63 @@ Layer 1 of the pipeline. All print() and input() calls in the project live here.
 It formats results but never decides anything about them.
 """
 
+import contextlib
+import sys
+import threading
+
+
 MIN_QUERY_LENGTH = 40 #minimum length of query
 LINE = "-" * 64
 DISCLAIMER = ("These are completed sales (indicative only), not current listings. "
               "This is a reference for setting expectations, not a valuation or financial advice.")
+
+
+@contextlib.contextmanager
+def ai_progress(interval=0.4):
+    """Yield an attempt callback and animate until the AI operation finishes.
+
+    Start on the first real attempt so cached responses need no loading line.
+    Redirected output gets one plain line per attempt instead of animation.
+    """
+    stream = sys.stdout
+    animated = stream.isatty()
+    stop = threading.Event()
+    lock = threading.Lock()
+    state = {"label": "", "dots": 1, "width": 0}
+    worker = None
+
+    def render():
+        text = state["label"] + "." * state["dots"]
+        state["width"] = max(state["width"], len(text))
+        print("\r" + text.ljust(state["width"]), end="", flush=True, file=stream)
+
+    def animate():
+        while not stop.wait(interval):
+            with lock:
+                state["dots"] = state["dots"] % 3 + 1
+                render()
+
+    def show_attempt(attempt):
+        nonlocal worker
+        label = "Loading" if attempt == 1 else f"Retrying({attempt - 1})"
+        if not animated:
+            print(label + "...", flush=True, file=stream)
+            return
+        with lock:
+            state["label"] = label
+            state["dots"] = 1
+            render()
+        if worker is None:
+            worker = threading.Thread(target=animate, name="ai-progress", daemon=True)
+            worker.start()
+
+    try:
+        yield show_attempt
+    finally:
+        stop.set()
+        if worker is not None:
+            worker.join()
+            print("\r" + " " * state["width"] + "\r", end="", flush=True, file=stream)
 
 
 def read_line(prompt): #shows prompt and returns what the user typed
@@ -111,7 +164,7 @@ def format_criteria_lines(criteria): #takes the criteria dictionary from the AI 
     if criteria.get("min_price") is not None or criteria.get("max_price") is not None:
         lines.append(f"Price: {format_money(criteria.get('min_price')) if criteria.get('min_price') is not None else 'any'}"
                      f" to {format_money(criteria.get('max_price')) if criteria.get('max_price') is not None else 'any'}" + tag("price"))
-   
+
     # Return the finished lines; confirm_criteria() prints them for the buyer
     return lines
 
@@ -228,7 +281,7 @@ def prompt_past_filter():
     # so .strip() below can't crash on None
     town = read_line("Filter by town (Enter for any): ") or ""
     flat_type = read_line("Filter by flat type, e.g. 4 ROOM (Enter for any): ") or ""
-   
+
     # Return the filters as a dictionary for data_manager to search saved results
     # .strip() removes extra spaces; an empty string "" means "don't filter on this"
     # e.g. {"town": "PUNGGOL", "flat_type": "", "label": ""} -> any Punggol search

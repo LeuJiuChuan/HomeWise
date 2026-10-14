@@ -53,5 +53,29 @@
     "unresolved": [
       "suite"
     ]
+  },
+  "c56392af4396952cba5604554f85fe8a8beb1cbf5c6b41bc0d7dfad9a649aa86": {
+    "firm": [
+      "town",
+      "flat_type",
+      "storey",
+      "floor_area",
+      "lease",
+      "price"
+    ],
+    "flat_types": [
+      "4 ROOM"
+    ],
+    "max_area": 60.0,
+    "max_price": 800000.0,
+    "max_storey": 7,
+    "min_area": 60.0,
+    "min_lease_years": 60.0,
+    "min_price": 500000.0,
+    "min_storey": 7,
+    "towns": [
+      "HOUGANG"
+    ],
+    "unresolved": []
   }
 }
