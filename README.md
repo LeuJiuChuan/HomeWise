@@ -35,13 +35,13 @@ lines instead of animation.
 ## Validate and test locally
 
 ```sh
-python -m compileall -q main.py docker_entrypoint.py io_manager.py ai_manager.py data_manager.py logic_manager.py io_manager_testscript.py tests
+python -m compileall -q main.py docker_entrypoint.py io_manager.py ai_manager.py data_manager.py logic_manager.py tests
 python -m tests.test_scripts
 ```
 
 The test runner discovers function-based manager tests. The logic tests require
 `data/ai_test_results.json`, which must be supplied before running the full
-suite. Run the I/O checks separately with `python io_manager_testscript.py`.
+suite. The runner also includes the I/O checks in `tests/io_manager_testscript.py`.
 The runner includes `tests/test_ai_retry.py`, which fakes AI responses and
 waits, so no API key is needed. Run those checks separately with
 `python -m tests.test_ai_retry`.

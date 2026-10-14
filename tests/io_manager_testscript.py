@@ -1,11 +1,7 @@
-"""Test script for io_manager.py
+"""Tests for io_manager.py, run by ``python -m tests.test_scripts``.
 
-Run it from the same folder as io_manager.py:
-    python io_manager_testscript.py
-
-No classes: each test is a plain function using assert.
-Typing is simulated by replacing input() with a fake one,
-and printed output is captured so it can be checked.
+Typing is simulated by replacing input() with a fake one, and printed output
+is captured so each test can check it.
 """
 import builtins
 import contextlib
@@ -496,66 +492,3 @@ def test_result_display():
     _, out = run(io_manager.show_result, [], result, WINDOW)
     assert "Price range withheld" in out
     assert "Price range: $" not in out
-
-
-# ---------------------------------------------------------------------------
-# Runner
-# ---------------------------------------------------------------------------
-
-TESTS = [
-    test_menu_validation,
-    test_query_validation,
-    test_sql_injection_input,
-    test_criteria_confirmation,
-    test_result_display,
-    test_format_money,
-    test_read_line_normal,
-    test_read_line_ctrl_c_and_eof,
-    test_show_message_warning_error,
-    test_show_welcome,
-    test_menu_valid_choice,
-    test_menu_strips_spaces,
-    test_menu_empty_then_invalid_then_valid,
-    test_menu_ctrl_c_quits,
-    test_query_accepts_long_enough,
-    test_query_rejects_short_then_accepts,
-    test_query_padding_with_spaces_does_not_count,
-    test_query_extra_spaces_are_cleaned,
-    test_query_cancel,
-    test_criteria_lines_full,
-    test_criteria_lines_empty,
-    test_criteria_lines_zero_is_not_skipped,
-    test_criteria_lines_price_max_only,
-    test_confirm_yes_and_no,
-    test_confirm_invalid_then_yes,
-    test_confirm_ctrl_c_is_no,
-    test_confirm_shows_criteria_and_unresolved,
-    test_result_full,
-    test_result_thin_evidence_hides_price,
-    test_result_no_matches_shows_relaxation,
-    test_past_filter_values,
-    test_past_filter_blank_values,
-    test_past_filter_ctrl_c_gives_blanks,
-    test_summarise_criteria,
-    test_past_results_criteria_heading,
-    test_past_results_empty,
-    test_past_results_list,
-]
-
-
-def main():
-    passed = 0
-    for test in TESTS:
-        try:
-            test()
-            print(f"PASS  {test.__name__}")
-            passed += 1
-        except AssertionError as error:
-            print(f"FAIL  {test.__name__}  {error}")
-        except Exception as error:  # a crash inside io_manager
-            print(f"ERROR {test.__name__}  {type(error).__name__}: {error}")
-    print(f"\n{passed}/{len(TESTS)} tests passed")
-
-
-if __name__ == "__main__":
-    main()

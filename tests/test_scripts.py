@@ -1,4 +1,7 @@
-"""Run all function-based tests with: python -m tests.test_scripts."""
+"""Run all test functions in ``test_*.py`` and ``*_testscript.py`` files.
+
+Run with: ``python -m tests.test_scripts``.
+"""
 
 import importlib.util
 import sys
