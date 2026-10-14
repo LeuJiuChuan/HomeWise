@@ -1,4 +1,8 @@
-"""Five tests for io_manager.py, run by ``python -m tests.test_scripts``.
+"""Five tests for io_manager.py.
+
+Run all tests: python -m tests.test_scripts
+Run only these tests: python -m tests.io_manager_testscript
+Run directly: python tests/io_manager_testscript.py
 
 Typing is simulated by replacing input() with a fake one, and printed output
 is captured so each test can check it.
@@ -6,6 +10,11 @@ is captured so each test can check it.
 import builtins
 import contextlib
 import io
+import sys
+from pathlib import Path
+
+if __name__ == "__main__" and not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import io_manager
 
@@ -196,3 +205,28 @@ def test_result_display():
     _, out = run(io_manager.show_result, [], result, WINDOW)
     assert "Price range withheld" in out
     assert "Price range: $" not in out
+
+
+def main():
+    """Run the I/O tests and return a nonzero status if any test fails."""
+    tests = [
+        test_menu_validation,
+        test_query_validation,
+        test_sql_injection_input,
+        test_criteria_confirmation,
+        test_result_display,
+    ]
+    failures = 0
+    for test in tests:
+        try:
+            test()
+            print(f"PASS  {test.__name__}")
+        except Exception as error:
+            failures += 1
+            print(f"FAIL  {test.__name__}: {type(error).__name__}: {error}")
+    print(f"\n{len(tests) - failures}/{len(tests)} tests passed")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
