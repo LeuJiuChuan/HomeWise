@@ -2,7 +2,7 @@ name: Validate, test and build Docker image
 
 on:
   push:
-    branches: [main, JunFeng-2602376, JunFeng-2602376-Integration]
+    branches: [main]
 
 permissions:
   contents: read
