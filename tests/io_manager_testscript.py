@@ -405,24 +405,24 @@ def test_sql_injection_input():
 
     # The query comes back exactly as typed: plain text, nothing run, no crash
     value, _ = run(io_manager.prompt_query, [injection])
-    assert value == injection
-    assert isinstance(value, str)
+    assert value == injection, "injection query was changed"
+    assert isinstance(value, str), "injection query is not plain text"
 
     # A short injection attempt is still rejected by the length rule
     value, out = run(io_manager.prompt_query, ["' OR 1=1 --", LONG_QUERY])
-    assert value == LONG_QUERY
-    assert "[x] Please give more detail" in out
+    assert value == LONG_QUERY, "short injection was accepted"
+    assert "[x] Please give more detail" in out, "no error for short injection"
 
-    # Injection typed into the past-search filters is stored as plain text
+    # Injection typed into the past-search filters (town, flat type) is stored as plain text
     value, _ = run(io_manager.prompt_past_filter,
                    ["PUNGGOL'; DROP TABLE searches; --", "' OR '1'='1"])
     assert value == {"town": "PUNGGOL'; DROP TABLE searches; --",
-                     "flat_type": "' OR '1'='1"}
+                     "flat_type": "' OR '1'='1"}, f"past filter gave {value}"
 
     # Injection text in the menu is just an invalid choice
     value, out = run(io_manager.get_menu_choice, ["1; DROP TABLE users", "3"])
-    assert value == "3"
-    assert "[x] Please enter 1, 2 or 3." in out
+    assert value == "3", "menu accepted injection text"
+    assert "[x] Please enter 1, 2 or 3." in out, "no error for injection in menu"
 
 def test_criteria_confirmation():
     criteria = {
