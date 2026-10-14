@@ -1,0 +1,87 @@
+name: Validate, test and build Docker image
+
+on:
+  push:
+    branches: [main, JunFeng-2602376, JunFeng-2602376-Integration]
+
+permissions:
+  contents: read
+
+jobs:
+  validate-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - name: Validate Python syntax
+        run: python -m compileall -q main.py docker_entrypoint.py io_manager.py ai_manager.py data_manager.py logic_manager.py io_manager_testscript.py tests
+      - name: Run test script
+        run: python -m tests.test_scripts
+
+  build-docker:
+    needs: validate-and-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: docker-image-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the app image
+        env:
+          DOCKER_BUILDKIT: '1'
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "::error::GEMINI_API_KEY repository secret is required."
+            exit 1
+          fi
+          docker build --no-cache --secret id=GEMINI_API_KEY,env=GEMINI_API_KEY --tag homewise:latest .
+      - name: Verify embedded API key is available at runtime
+        run: docker run --rm homewise:latest python -c "import os; assert os.environ.get('GEMINI_API_KEY'), 'Embedded API key is missing'"
+      - name: Smoke test the CLI image
+        run: |
+          printf '3\n' | docker run --rm -i homewise:latest > cli-output.txt
+          cat cli-output.txt
+          grep -q 'Goodbye.' cli-output.txt
+      - name: Save the image
+        run: docker save --output homewise-image.tar homewise:latest
+      - name: Upload the Docker image
+        uses: actions/upload-artifact@v7
+        with:
+          name: homewise-docker-image
+          path: homewise-image.tar
+          if-no-files-found: error
+          retention-days: 7
+      - name: Commit the image to the triggering branch
+        env:
+          BRANCH: ${{ github.ref_name }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          git fetch origin "refs/heads/$BRANCH"
+          if [ "$(git rev-parse FETCH_HEAD)" != "$SOURCE_SHA" ]; then
+            echo "Branch has newer commits. The newer workflow run will publish its image."
+            exit 0
+          fi
+
+          mkdir -p ci-images
+          gzip -n -c homewise-image.tar > ci-images/homewise-image.tar.gz
+          if [ "$(stat -c%s ci-images/homewise-image.tar.gz)" -ge 104857600 ]; then
+            echo "::error::Compressed image exceeds GitHub's 100 MiB file limit. The image is still available in the workflow artifact."
+            exit 1
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- ci-images/homewise-image.tar.gz
+          if git diff --cached --quiet; then
+            echo "Image is unchanged."
+            exit 0
+          fi
+          git commit -m "Update Docker image for $SOURCE_SHA [skip ci]"
+          git push origin "HEAD:refs/heads/$BRANCH"
