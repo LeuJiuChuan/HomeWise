@@ -164,7 +164,7 @@ def format_criteria_lines(criteria): #takes the criteria dictionary from the AI 
     if criteria.get("min_price") is not None or criteria.get("max_price") is not None:
         lines.append(f"Price: {format_money(criteria.get('min_price')) if criteria.get('min_price') is not None else 'any'}"
                      f" to {format_money(criteria.get('max_price')) if criteria.get('max_price') is not None else 'any'}" + tag("price"))
-   
+
     # Return the finished lines; confirm_criteria() prints them for the buyer
     return lines
 
@@ -281,12 +281,30 @@ def prompt_past_filter():
     # so .strip() below can't crash on None
     town = read_line("Filter by town (Enter for any): ") or ""
     flat_type = read_line("Filter by flat type, e.g. 4 ROOM (Enter for any): ") or ""
-    label = read_line("Filter by outcome, e.g. Achievable (Enter for any): ") or ""
 
     # Return the filters as a dictionary for data_manager to search saved results
     # .strip() removes extra spaces; an empty string "" means "don't filter on this"
     # e.g. {"town": "PUNGGOL", "flat_type": "", "label": ""} -> any Punggol search
-    return {"town": town.strip(), "flat_type": flat_type.strip(), "label": label.strip()}
+    return {"town": town.strip(), "flat_type": flat_type.strip()}
+
+def summarise_criteria(criteria: dict) -> str:
+    """One-line summary of the parsed criteria, for the past-searches list."""
+    parts = []
+    if criteria.get("towns"):
+        parts.append(", ".join(criteria["towns"]))
+    if criteria.get("flat_types"):
+        parts.append(", ".join(criteria["flat_types"]))
+    if criteria.get("min_storey") is not None or criteria.get("max_storey") is not None:
+        low, high = criteria.get("min_storey"), criteria.get("max_storey")
+        parts.append(f"storey {'any' if low is None else f'{low:g}'}-{'any' if high is None else f'{high:g}'}")
+    if criteria.get("min_area") is not None:
+        parts.append(f"min {criteria['min_area']:g} sqm")
+    if criteria.get("min_lease_years") is not None:
+        parts.append(f"lease {criteria['min_lease_years']:g}+ yrs")
+    if criteria.get("min_price") is not None or criteria.get("max_price") is not None:
+        low, high = criteria.get("min_price"), criteria.get("max_price")
+        parts.append(f"{format_money(low) if low is not None else 'any'} to {format_money(high) if high is not None else 'any'}")
+    return " | ".join(parts)
 
 def show_past_results(entries):
     #List saved searches, one block each.
@@ -305,7 +323,8 @@ def show_past_results(entries):
         
         # Line 1: the search number and the buyer's query
         # [:90] cuts long queries to the first 90 characters so each entry fits on one line
-        print(f"\n{number}. {entry['query'][:90]}")
+        heading = summarise_criteria(entry.get("criteria", {})) or entry["query"][:90]
+        print(f"\n{number}. {heading}")
 
         # Line 2: outcome, number of matches, median price and confidence (2 decimal places)
         print(f"   {result['label']} | {result['match_count']} matches | median {format_money(median)} "
