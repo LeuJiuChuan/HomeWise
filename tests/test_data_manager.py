@@ -1,3 +1,9 @@
+"""Part 2 tests for data_manager classes (no API, files only in a temp folder).
+
+Run all tests: python -m tests.test_scripts
+Run only these tests: python -m tests.test_data_manager
+"""
+
 import csv
 import os
 import tempfile
