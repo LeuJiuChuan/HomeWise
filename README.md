@@ -73,8 +73,11 @@ commit. Then, with Docker running, load and start the image from this folder:
 ```sh
 git pull
 docker load -i ci-images/homewise-image.tar.gz
-docker run --rm -it -v homewise-data:/app/data homewise:latest
+docker run --rm -p 8000:8000 -v homewise-data:/app/data homewise:latest
 ```
+
+Then open http://localhost:8000. For the CLI instead, run
+`docker run --rm -it -v homewise-data:/app/data homewise:latest python main.py`.
 
 Docker initializes a new named volume with the image's bundled CSV. Existing
 volumes retain their own dataset and saved files.
@@ -84,7 +87,7 @@ volumes retain their own dataset and saved files.
 `.github/workflows/ci.yml` runs on pushes to `main`, `JunFeng-2602376` and
 `JunFeng-2602376-Integration`,
 including merges. It validates Python syntax and runs the manager tests, then
-builds the CLI image and checks that it starts and exits through menu option 3.
+builds the web app image and checks that it serves `/api/info` and the page, then checks the CLI still exits through menu option 3.
 
 The build requires the `GEMINI_API_KEY` repository secret. BuildKit passes it
 to the build without placing its value in the Dockerfile or command line.
@@ -105,7 +108,7 @@ After pulling a generated image, run:
 
 ```sh
 docker load -i ci-images/homewise-image.tar.gz
-docker run --rm -it -v homewise-data:/app/data homewise:latest
+docker run --rm -p 8000:8000 -v homewise-data:/app/data homewise:latest
 ```
 
 Alternatively, download `homewise-docker-image` from a successful GitHub
@@ -113,7 +116,7 @@ Actions run, extract the ZIP, and run:
 
 ```sh
 docker load -i homewise-image.tar
-docker run --rm -it -v homewise-data:/app/data homewise:latest
+docker run --rm -p 8000:8000 -v homewise-data:/app/data homewise:latest
 ```
 
 The build job uses `GITHUB_TOKEN` with `contents: write`. Repository policies

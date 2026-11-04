@@ -19,7 +19,7 @@ jobs:
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
       - name: Validate Python syntax
-        run: python -m compileall -q main.py docker_entrypoint.py io_manager.py ai_manager.py data_manager.py logic_manager.py tests
+        run: python -m compileall -q main.py web_app.py docker_entrypoint.py io_manager.py ai_manager.py data_manager.py logic_manager.py tests
       - name: Run test script
         run: python -m tests.test_scripts
 
@@ -46,9 +46,20 @@ jobs:
           docker build --no-cache --secret id=GEMINI_API_KEY,env=GEMINI_API_KEY --tag homewise:latest .
       - name: Verify embedded API key is available at runtime
         run: docker run --rm homewise:latest python -c "import os; assert os.environ.get('GEMINI_API_KEY'), 'Embedded API key is missing'"
-      - name: Smoke test the CLI image
+      - name: Smoke test the web app image
         run: |
-          printf '3\n' | docker run --rm -i homewise:latest > cli-output.txt
+          docker run -d --name homewise-web -p 8000:8000 homewise:latest
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/api/info > info.json; then break; fi
+            sleep 1
+          done
+          docker logs homewise-web
+          grep -q '"record_count"' info.json
+          curl -fsS http://127.0.0.1:8000/ | grep -q 'HomeWise'
+          docker rm -f homewise-web
+      - name: Smoke test the CLI entry point
+        run: |
+          printf '3\n' | docker run --rm -i homewise:latest python main.py > cli-output.txt
           cat cli-output.txt
           grep -q 'Goodbye.' cli-output.txt
       - name: Save the image
