@@ -2,277 +2,302 @@
 
 Layer 1 of the pipeline. All print() and input() calls in the project live here.
 It formats results but never decides anything about them.
+
+Part 2 (OOP) version. Classes:
+    ProgressIndicator - the animated "Loading..." line, run on a background thread
+    Formatter         - turns numbers and criteria into display text (no printing)
+    ConsoleIO         - every print() and input(); what main.py calls
 """
 
-MIN_QUERY_LENGTH = 40 #minimum length of query
-LINE = "-" * 64
-DISCLAIMER = ("These are completed sales (indicative only), not current listings. "
-              "This is a reference for setting expectations, not a valuation or financial advice.")
+import contextlib
+import sys
+import threading
+from typing import Callable, Optional
 
 
-def read_line(prompt): #shows prompt and returns what the user typed
-    #Read one line of input; returns None on Ctrl+C or end of input so it does not crash.
-    try:
-        return input(prompt)
-    except (EOFError, KeyboardInterrupt): #prevents this code from crashing by running in backup
-        print()
-        return None
+class ProgressIndicator:
+    """Animated 'Loading...' / 'Retrying(1)...' line while the AI works.
 
-def show_message(text):
-    #Print a plain message.
-    print(text)
+    Starts on the first real attempt so cached responses need no loading line.
+    Redirected output gets one plain line per attempt instead of animation.
+    """
 
-def show_warning(text):
-    #Print a warning that does not stop the program.
-    print(f"[!] {text}")
+    def __init__(self, stream=None, interval: float = 0.4):
+        self._stream = stream or sys.stdout
+        self._interval = interval
+        self._animated = self._stream.isatty()
+        self._stop = threading.Event()
+        self._lock = threading.Lock()
+        self._label = ""
+        self._dots = 1
+        self._width = 0
+        self._worker: Optional[threading.Thread] = None
 
-def show_error(text):
-    #Print error message
-    print(f"[x] {text}")
+    def _render(self):
+        text = self._label + "." * self._dots
+        self._width = max(self._width, len(text))
+        print("\r" + text.ljust(self._width), end="", flush=True, file=self._stream)
 
-def format_money(value):
-    #Format number in Singapore dollars, e.g. $350,000
-    #condition to check the value
-    if value is None:
-        return "n/a"    
-    else:
-        return f"${value:,.0f}" #0 decimal
+    def _animate(self):
+        while not self._stop.wait(self._interval):
+            with self._lock:
+                self._dots = self._dots % 3 + 1
+                self._render()
 
+    def show_attempt(self, attempt: int):
+        """Called by the AI manager before each attempt (1 = first try)."""
+        label = "Loading" if attempt == 1 else f"Retrying({attempt - 1})"
+        if not self._animated:
+            print(label + "...", flush=True, file=self._stream)
+            return
+        with self._lock:
+            self._label = label
+            self._dots = 1
+            self._render()
+        if self._worker is None:
+            self._worker = threading.Thread(target=self._animate, name="ai-progress", daemon=True)
+            self._worker.start()
 
-def show_welcome(window, record_count):
-    #Print the title
-    print(LINE) #formatting, constant from the start of code
-    print("AI HDB Resale Price Advisor")
-    print(f"Based on {record_count:,} resale transactions from {window[0]} to {window[1]}.")
-    print(DISCLAIMER)#constant from the start of code
-    print(LINE)
-
-def get_menu_choice():
-    #Show the main menu and return '1', '2' or '3' (quit on end of input)
-    while True:
-        print("\n1. New search\n2. View past searches\n3. Quit")
-        choice = read_line("Choose 1-3: ")
-        if choice is None: 
-            return "3"
-        choice = choice.strip() #remove spaces before and after
-        if choice == "": #empty input
-            show_warning("No option entered. Please type 1, 2 or 3.")
-            continue #go back to the top of the loop and ask again
-        if choice in ("1", "2", "3"):
-            return choice
-        show_error("Please enter 1, 2 or 3.") #if it is not "1","2" or "3"
+    def finish(self):
+        """Stop the thread and clear the line."""
+        self._stop.set()
+        if self._worker is not None:
+            self._worker.join()
+            print("\r" + " " * self._width + "\r", end="", flush=True, file=self._stream)
 
 
-def prompt_query():
-    #Ask for the buyer's request; reject short input and re-prompt. None means cancelled.
-    print("\nDescribe what you are looking for in your own words. Helpful details: town, flat type,")
-    print("storey, floor area (sqm), minimum remaining lease and price. Type 'back' to cancel.")
-    while True:
-        text = read_line("> ") #shows > and waits for buyer input
-        if text is None or text.strip().lower() in ("back", "q"): #This checks whether the buyer wants to cancel.
+class Formatter:
+    """Display text helpers. Static, because they need no state."""
+
+    @staticmethod
+    def money(value) -> str:
+        """Format number in Singapore dollars, e.g. $350,000"""
+        if value is None:
+            return "n/a"
+        return f"${value:,.0f}"  # 0 decimal
+
+    @staticmethod
+    def _bound(value) -> str:
+        """'any' for a missing end of a range; :g removes unnecessary decimals, e.g. 7.0 -> 7"""
+        return "any" if value is None else f"{value:g}"
+
+    @staticmethod
+    def criteria_lines(criteria: dict) -> list[str]:
+        """Describe the parsed criteria as readable lines, marking firm requirements."""
+        firm = criteria.get("firm", [])
+
+        def tag(name):
+            return " (firm)" if name in firm else " (preference)"
+
+        lines = []
+        if criteria.get("towns"):
+            lines.append("Town: " + ", ".join(criteria["towns"]) + tag("town"))
+        if criteria.get("flat_types"):
+            lines.append("Flat type: " + ", ".join(criteria["flat_types"]) + tag("flat_type"))
+        if criteria.get("min_storey") is not None or criteria.get("max_storey") is not None:
+            low, high = criteria.get("min_storey"), criteria.get("max_storey")
+            lines.append(f"Storey: {Formatter._bound(low)} to {Formatter._bound(high)}" + tag("storey"))
+        if criteria.get("min_area") is not None or criteria.get("max_area") is not None:
+            low, high = criteria.get("min_area"), criteria.get("max_area")
+            lines.append(f"Floor area (sqm): {Formatter._bound(low)} to {Formatter._bound(high)}" + tag("floor_area"))
+        if criteria.get("min_lease_years") is not None:
+            lines.append(f"Remaining lease: at least {criteria['min_lease_years']:g} years" + tag("lease"))
+        if criteria.get("min_price") is not None or criteria.get("max_price") is not None:
+            low, high = criteria.get("min_price"), criteria.get("max_price")
+            lines.append(f"Price: {Formatter.money(low) if low is not None else 'any'}"
+                         f" to {Formatter.money(high) if high is not None else 'any'}" + tag("price"))
+        return lines
+
+    @staticmethod
+    def criteria_summary(criteria: dict) -> str:
+        """One-line summary of the parsed criteria, for the past-searches list."""
+        parts = []
+        if criteria.get("towns"):
+            parts.append(", ".join(criteria["towns"]))
+        if criteria.get("flat_types"):
+            parts.append(", ".join(criteria["flat_types"]))
+        if criteria.get("min_storey") is not None or criteria.get("max_storey") is not None:
+            low, high = criteria.get("min_storey"), criteria.get("max_storey")
+            parts.append(f"storey {Formatter._bound(low)}-{Formatter._bound(high)}")
+        if criteria.get("min_area") is not None:
+            parts.append(f"min {criteria['min_area']:g} sqm")
+        if criteria.get("min_lease_years") is not None:
+            parts.append(f"lease {criteria['min_lease_years']:g}+ yrs")
+        if criteria.get("min_price") is not None or criteria.get("max_price") is not None:
+            low, high = criteria.get("min_price"), criteria.get("max_price")
+            parts.append(f"{Formatter.money(low) if low is not None else 'any'} to "
+                         f"{Formatter.money(high) if high is not None else 'any'}")
+        return " | ".join(parts)
+
+
+class ConsoleIO:
+    """Every print() and input() in the program."""
+
+    MIN_QUERY_LENGTH = 40  # minimum length of query
+    LINE = "-" * 64
+    DISCLAIMER = ("These are completed sales (indicative only), not current listings. "
+                  "This is a reference for setting expectations, not a valuation or financial advice.")
+
+    def __init__(self, reader: Callable[[str], str] = input):
+        self._reader = reader      # tests can pass a fake input function
+
+    # ----------------------------------------------------------- basics ---
+
+    @contextlib.contextmanager
+    def ai_progress(self, interval: float = 0.4):
+        """Yield an attempt callback and animate until the AI operation finishes."""
+        indicator = ProgressIndicator(sys.stdout, interval)
+        try:
+            yield indicator.show_attempt
+        finally:
+            indicator.finish()
+
+    def read_line(self, prompt: str) -> Optional[str]:
+        """Read one line of input; returns None on Ctrl+C or end of input so it does not crash."""
+        try:
+            return self._reader(prompt)
+        except (EOFError, KeyboardInterrupt):
+            print()
             return None
-        text = " ".join(text.split()) #drops all extra spaces
-        if len(text) >= MIN_QUERY_LENGTH: #checks whether characters is above the minimum
-            return text
-        show_error(f"Please give more detail ({len(text)}/{MIN_QUERY_LENGTH} characters).")
 
-def format_criteria_lines(criteria): #takes the criteria dictionary from the AI Manager
-    #Describe the parsed criteria as readable lines, marking firm requirements.
-    firm = criteria.get("firm", []) # .get() returns an empty list if "firm" is missing, instead of crashing.
-    tag = lambda name: " (firm)" if name in firm else " (preference)" #lambda is a one-line function
-    lines = [] #eah readable line gets added here
-    # Town: only shown if the AI found at least one town
-    # ", ".join turns ["ANG MO KIO", "BISHAN"] into "ANG MO KIO, BISHAN"
-    if criteria.get("towns"):
-        lines.append("Town: " + ", ".join(criteria["towns"]) + tag("town"))
+    def show_message(self, text: str):
+        print(text)
 
-    #same as towns
-    if criteria.get("flat_types"):
-        lines.append("Flat type: " + ", ".join(criteria["flat_types"]) + tag("flat_type"))
+    def show_warning(self, text: str):
+        """A warning that does not stop the program."""
+        print(f"[!] {text}")
 
+    def show_error(self, text: str):
+        print(f"[x] {text}")
 
-    # Storey range: shown if either end was given; a missing end shows as "any"
-    # "is not None" is used so a value of 0 isn't skipped
-    # :g removes unnecessary decimals, e.g. 7.0 -> 7
-    if criteria.get("min_storey") is not None or criteria.get("max_storey") is not None:
-        low, high = criteria.get("min_storey"), criteria.get("max_storey")
-        lines.append(f"Storey: {'any' if low is None else f'{low:g}'} to {'any' if high is None else f'{high:g}'}" + tag("storey"))
+    # ------------------------------------------------------------- menus ---
 
-    #works the same way as storey
-    if criteria.get("min_area") is not None or criteria.get("max_area") is not None:
-        low, high = criteria.get("min_area"), criteria.get("max_area")
-        lines.append(f"Floor area (sqm): {'any' if low is None else f'{low:g}'} to {'any' if high is None else f'{high:g}'}" + tag("floor_area"))
+    def show_welcome(self, window: tuple[str, str], record_count: int):
+        print(self.LINE)
+        print("AI HDB Resale Price Advisor")
+        print(f"Based on {record_count:,} resale transactions from {window[0]} to {window[1]}.")
+        print(self.DISCLAIMER)
+        print(self.LINE)
 
-     # Remaining lease: minimum only, since buyers want at least X years left
-    if criteria.get("min_lease_years") is not None:
-        lines.append(f"Remaining lease: at least {criteria['min_lease_years']:g} years" + tag("lease"))
+    def get_menu_choice(self) -> str:
+        """Show the main menu and return '1', '2' or '3' (quit on end of input)."""
+        while True:
+            print("\n1. New search\n2. View past searches\n3. Quit")
+            choice = self.read_line("Choose 1-3: ")
+            if choice is None:
+                return "3"
+            choice = choice.strip()
+            if choice == "":
+                self.show_warning("No option entered. Please type 1, 2 or 3.")
+                continue
+            if choice in ("1", "2", "3"):
+                return choice
+            self.show_error("Please enter 1, 2 or 3.")
 
-     # Price range: uses format_money so numbers show as $260,000; a missing end shows as "any"
-    if criteria.get("min_price") is not None or criteria.get("max_price") is not None:
-        lines.append(f"Price: {format_money(criteria.get('min_price')) if criteria.get('min_price') is not None else 'any'}"
-                     f" to {format_money(criteria.get('max_price')) if criteria.get('max_price') is not None else 'any'}" + tag("price"))
-   
-    # Return the finished lines; confirm_criteria() prints them for the buyer
-    return lines
+    def prompt_query(self) -> Optional[str]:
+        """Ask for the buyer's request; reject short input and re-prompt. None means cancelled."""
+        print("\nDescribe what you are looking for in your own words. Helpful details: town, flat type,")
+        print("storey, floor area (sqm), minimum remaining lease and price. Type 'back' to cancel.")
+        while True:
+            text = self.read_line("> ")
+            if text is None or text.strip().lower() in ("back", "q"):
+                return None
+            text = " ".join(text.split())  # drops all extra spaces
+            if len(text) >= self.MIN_QUERY_LENGTH:
+                return text
+            self.show_error(f"Please give more detail ({len(text)}/{self.MIN_QUERY_LENGTH} characters).")
 
+    def confirm_criteria(self, criteria: dict) -> bool:
+        """Echo the parsed criteria and ask the buyer to confirm before searching."""
+        print("\nI understood your request as:")
+        for line in Formatter.criteria_lines(criteria):
+            print("  - " + line)
+        if criteria.get("unresolved"):
+            print("  Not understood: " + "; ".join(criteria["unresolved"]))
+        while True:
+            answer = self.read_line("Search with these criteria? [y/n]: ")
+            if answer is None or answer.strip().lower() in ("n", "no"):
+                return False
+            if answer.strip().lower() in ("y", "yes"):
+                return True
+            self.show_error("Please answer y or n.")
 
-def confirm_criteria(criteria):
-    #Echo the parsed criteria and ask the buyer to confirm before searching.
-    print("\nI understood your request as:")
+    # ----------------------------------------------------------- results ---
 
-    for line in format_criteria_lines(criteria):
-        print("  - " + line)
+    def show_result(self, result: dict, window: tuple[str, str]):
+        """Print the full assessment for one search."""
+        money = Formatter.money
+        print("\n" + self.LINE)
+        print(f"Outcome: {result['label']}   (confidence {result['confidence']:.2f})")
+        print(f"Flats matched: {result['match_count']} sales, {window[0]} to {window[1]}")
+        print(self.LINE)
 
-    # If the AI couldn't understand part of the request, show it so the buyer knows it was ignored
-    # "; ".join turns ["near MRT", "quiet area"] into "near MRT; quiet area"
-    if criteria.get("unresolved"):
-        print("  Not understood: " + "; ".join(criteria["unresolved"]))
+        price = result["price_range"]
+        if price:
+            # p25 to p75 is the middle half of prices, so outliers are left out
+            print(f"Price range: {money(price['p25'])} to {money(price['p75'])} "
+                  f"(middle half), median {money(price['median'])}")
+            print(f"Full range: {money(price['min'])} to {money(price['max'])}; "
+                  f"per sqm {money(price['per_sqm_p25'])} to {money(price['per_sqm_p75'])}")
+        elif result["match_count"] > 0:
+            print("Price range withheld: too few matching sales to be a reliable benchmark.")
 
-    # Keep asking until the buyer gives a clear yes or no
-    while True:
-        answer = read_line("Search with these criteria? [y/n]: ")
+        profile = result["profile"]
+        if profile:
+            print(f"\nTypical flat: {profile['common_flat_type']} {profile['common_flat_model']} in {profile['common_town']}, "
+                  f"{profile['median_floor_area_sqm']:g} sqm, {profile['median_lease_years']:g} years lease left, "
+                  f"storey {profile['typical_storey_band']}")
+            sale = profile["representative"]
+            print(f"Representative sale: Blk {sale['block']} {sale['street_name']}, {sale['storey_range']}, "
+                  f"{sale['floor_area_sqm']:g} sqm, {sale['remaining_lease']}, "
+                  f"{money(sale['resale_price'])} ({sale['month']})")
+            if profile["summary"]:
+                print(profile["summary"])
 
-        # No, or Ctrl+C / end of input: cancel the search (None is checked first so .strip() can't crash)
-        # .strip().lower() lets "  N", "NO" and "no" all count
-        if answer is None or answer.strip().lower() in ("n", "no"):
-            return False
+        binding = result["binding_constraint"]
+        if binding:
+            print(f"\nLimiting requirement: {binding['criterion']}")
+            print(binding["explanation"])
+            if binding["matches_if_relaxed"] is not None:
+                print(f"Dropping it alone would give {binding['matches_if_relaxed']} matching sales.")
 
-        # Yes: go ahead with the search
-        if answer.strip().lower() in ("y", "yes"):
-            return True
+        if result["shortfall"]:
+            print(f"Budget shortfall: about {money(result['shortfall'])} below typical prices for the rest of your criteria.")
 
-        #Invalid Input
-        show_error("Please answer y or n.")
+        if result["relaxation_triggered"] and result["relaxation"]:
+            print("\nMatches if each requirement were dropped on its own:")
+            for item in result["relaxation"]:
+                print(f"  - {item['criterion']}: {item['matches_if_relaxed']}")
 
+        for heading, key in (("Pros", "pros"), ("Trade-offs", "cons")):
+            if result[key]:
+                print(f"\n{heading}:")
+                for item in result[key]:
+                    print(f"  - {item['point']} [{item['figure']}]")
 
-def show_result(result, window):
-    #Print the full assessment for one search.
-    print("\n" + LINE)
-    print(f"Outcome: {result['label']}   (confidence {result['confidence']:.2f})")
-    print(f"Flats matched: {result['match_count']} sales, {window[0]} to {window[1]}")
-    print(LINE)
+        if result["reasoning"]:
+            print("\n" + result["reasoning"])
 
-    #Price Range
-    price = result["price_range"]
-    if price:
-        # p25 to p75 is the middle half of prices, so very cheap or expensive outliers are left out
-        print(f"Price range: {format_money(price['p25'])} to {format_money(price['p75'])} "
-              f"(middle half), median {format_money(price['median'])}")
+        for text in result["flags"] + result["caveats"]:
+            print(f"\nNote: {text}")
 
-        # Lowest to highest sale, plus price per square metre for comparing different flat sizes
-        print(f"Full range: {format_money(price['min'])} to {format_money(price['max'])}; "
-              f"per sqm {format_money(price['per_sqm_p25'])} to {format_money(price['per_sqm_p75'])}")
-    elif result["match_count"] > 0:
-        #too few to trust a price range, so it's hidden
-        print("Price range withheld: too few matching sales to be a reliable benchmark.")
-    profile = result["profile"]
+        print("\n" + self.DISCLAIMER)
 
-    #Profile: typical matching flat look
-    if profile:
-        print(f"\nTypical flat: {profile['common_flat_type']} {profile['common_flat_model']} in {profile['common_town']}, "
-              f"{profile['median_floor_area_sqm']:g} sqm, {profile['median_lease_years']:g} years lease left, "
-              f"storey {profile['typical_storey_band']}")
-        sale = profile["representative"]
-        print(f"Representative sale: Blk {sale['block']} {sale['street_name']}, {sale['storey_range']}, "
-              f"{sale['floor_area_sqm']:g} sqm, {sale['remaining_lease']}, "
-              f"{format_money(sale['resale_price'])} ({sale['month']})")
-        #this prints if the AI gives a summary
-        if profile["summary"]:
-            print(profile["summary"])
-    binding = result["binding_constraint"]
+    def prompt_past_filter(self) -> dict:
+        """Ask which past searches to show. Blank answers mean 'any'."""
+        town = self.read_line("Filter by town (Enter for any): ") or ""
+        flat_type = self.read_line("Filter by flat type, e.g. 4 ROOM (Enter for any): ") or ""
+        return {"town": town.strip(), "flat_type": flat_type.strip()}
 
-    #Binding Constraint: the requirement limiting results most
-    if binding:
-        print(f"\nLimiting requirement: {binding['criterion']}")
-        print(binding["explanation"])
-        #How many matches there would be if only this requirement were dropped.
-        if binding["matches_if_relaxed"] is not None:
-            print(f"Dropping it alone would give {binding['matches_if_relaxed']} matching sales.")
-
-    #unrealistic budget
-    if result["shortfall"]:
-        print(f"Budget shortfall: about {format_money(result['shortfall'])} below typical prices for the rest of your criteria.")
-
-    # For each requirement: how many sales would match if that one alone were dropped
-    if result["relaxation_triggered"] and result["relaxation"]:
-        print("\nMatches if each requirement were dropped on its own:")
-        for item in result["relaxation"]:
-            print(f"  - {item['criterion']}: {item['matches_if_relaxed']}")
-
-    # Pros and trade-offs
-    # Loops twice: first prints "Pros" from result["pros"], then "Trade-offs" from result["cons"]
-    # Each point is shown with the figure that supports it in [brackets]
-    for heading, key in (("Pros", "pros"), ("Trade-offs", "cons")):
-        if result[key]:
-            print(f"\n{heading}:")
-            for item in result[key]:
-                print(f"  - {item['point']} [{item['figure']}]")
-
-    #AI's explanation of how it weighed the trade-offs
-    if result["reasoning"]:
-        print("\n" + result["reasoning"])
-
-    # Notes: flags (e.g. lease advisory) and caveats (e.g. low confidence)
-    # + joins the two lists so both are printed in one loop
-    for text in result["flags"] + result["caveats"]:
-        print(f"\nNote: {text}")
-
-    #Disclaimer is always shown last
-    print("\n" + DISCLAIMER)
-
-def prompt_past_filter():
-    #Ask which past searches to show. Blank answers mean 'any'.
-
-    # Ask three optional filter questions; pressing Enter skips a filter
-    # "or ''" turns None (Ctrl+C / end of input) into an empty string,
-    # so .strip() below can't crash on None
-    town = read_line("Filter by town (Enter for any): ") or ""
-    flat_type = read_line("Filter by flat type, e.g. 4 ROOM (Enter for any): ") or ""
-   
-    # Return the filters as a dictionary for data_manager to search saved results
-    # .strip() removes extra spaces; an empty string "" means "don't filter on this"
-    # e.g. {"town": "PUNGGOL", "flat_type": "", "label": ""} -> any Punggol search
-    return {"town": town.strip(), "flat_type": flat_type.strip()}
-
-def summarise_criteria(criteria: dict) -> str:
-    """One-line summary of the parsed criteria, for the past-searches list."""
-    parts = []
-    if criteria.get("towns"):
-        parts.append(", ".join(criteria["towns"]))
-    if criteria.get("flat_types"):
-        parts.append(", ".join(criteria["flat_types"]))
-    if criteria.get("min_storey") is not None or criteria.get("max_storey") is not None:
-        low, high = criteria.get("min_storey"), criteria.get("max_storey")
-        parts.append(f"storey {'any' if low is None else f'{low:g}'}-{'any' if high is None else f'{high:g}'}")
-    if criteria.get("min_area") is not None:
-        parts.append(f"min {criteria['min_area']:g} sqm")
-    if criteria.get("min_lease_years") is not None:
-        parts.append(f"lease {criteria['min_lease_years']:g}+ yrs")
-    if criteria.get("min_price") is not None or criteria.get("max_price") is not None:
-        low, high = criteria.get("min_price"), criteria.get("max_price")
-        parts.append(f"{format_money(low) if low is not None else 'any'} to {format_money(high) if high is not None else 'any'}")
-    return " | ".join(parts)
-
-def show_past_results(entries):
-    #List saved searches, one block each.
-    # No matching searches: tell the user and stop here
-    # "not entries" is True when the list is empty
-    if not entries:
-        print("No saved searches match.")
-        return
-
-    # enumerate gives a number with each entry; start=1 numbers them 1, 2, 3... instead of 0, 1, 2...
-    for number, entry in enumerate(entries, start=1):
-        result = entry["result"]
-        # Use the median price if a price range was saved; otherwise None
-        # (e.g. thin-evidence searches have no price range), which format_money shows as "n/a"
-        median = result["price_range"]["median"] if result.get("price_range") else None
-        
-        # Line 1: the search number and the buyer's query
-        # [:90] cuts long queries to the first 90 characters so each entry fits on one line
-        heading = summarise_criteria(entry.get("criteria", {})) or entry["query"][:90]
-        print(f"\n{number}. {heading}")
-
-        # Line 2: outcome, number of matches, median price and confidence (2 decimal places)
-        print(f"   {result['label']} | {result['match_count']} matches | median {format_money(median)} "
-              f"| confidence {result['confidence']:.2f}")
+    def show_past_results(self, entries: list[dict]):
+        """List saved searches, one block each."""
+        if not entries:
+            print("No saved searches match.")
+            return
+        for number, entry in enumerate(entries, start=1):
+            result = entry["result"]
+            median = result["price_range"]["median"] if result.get("price_range") else None
+            heading = Formatter.criteria_summary(entry.get("criteria", {})) or entry["query"][:90]
+            print(f"\n{number}. {heading}")
+            print(f"   {result['label']} | {result['match_count']} matches | median {Formatter.money(median)} "
+                  f"| confidence {result['confidence']:.2f}")
