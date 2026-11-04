@@ -205,7 +205,8 @@ def main():
     host = os.environ.get("HOST", "127.0.0.1")
     port = int(os.environ.get("PORT", "8000"))
     server = ThreadingHTTPServer((host, port), Handler)
-    print(f"HDB Resale Price Advisor running at http://{host}:{port}  (Ctrl+C to stop)")
+    shown = "localhost" if host in ("0.0.0.0", "") else host
+    print(f"HDB Resale Price Advisor running at http://{shown}:{port}  (Ctrl+C to stop)")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
