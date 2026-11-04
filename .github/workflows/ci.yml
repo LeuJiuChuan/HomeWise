@@ -2,7 +2,7 @@ name: Validate, test and build Docker image
 
 on:
   push:
-    branches: [main, JunFeng-2602376]
+    branches: [main]
 
 permissions:
   contents: read
@@ -16,13 +16,10 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.14'
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '22'
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
       - name: Validate Python syntax
-        run: python -m compileall -q app.py webpage_server.py logic_manager.py tests
-      - name: Validate JavaScript syntax
-        run: node --check background.js
+        run: python -m compileall -q main.py docker_entrypoint.py io_manager.py ai_manager.py data_manager.py logic_manager.py tests
       - name: Run test script
         run: python -m tests.test_scripts
 
@@ -38,7 +35,22 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Build the app image
-        run: docker build --tag homewise:latest .
+        env:
+          DOCKER_BUILDKIT: '1'
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "::error::GEMINI_API_KEY repository secret is required."
+            exit 1
+          fi
+          docker build --no-cache --secret id=GEMINI_API_KEY,env=GEMINI_API_KEY --tag homewise:latest .
+      - name: Verify embedded API key is available at runtime
+        run: docker run --rm homewise:latest python -c "import os; assert os.environ.get('GEMINI_API_KEY'), 'Embedded API key is missing'"
+      - name: Smoke test the CLI image
+        run: |
+          printf '3\n' | docker run --rm -i homewise:latest > cli-output.txt
+          cat cli-output.txt
+          grep -q 'Goodbye.' cli-output.txt
       - name: Save the image
         run: docker save --output homewise-image.tar homewise:latest
       - name: Upload the Docker image
