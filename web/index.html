@@ -1,0 +1,672 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HomeWise Advisor</title>
+<style>
+  :root {
+    --bg: #ffffff; --side: #f6f7f9; --surface: #ffffff; --soft: #f1f3f6; --text: #1b2430; --muted: #66758a;
+    --line: #e4e8ee; --accent: #4b5cf0; --accent-2: #8a5cf6; --accent-soft: #eceefe; --accent-ink: #fff;
+    --good: #137a46; --good-soft: #e3f4ea; --warn: #9a6200; --warn-soft: #fdf1d8; --bad: #b3261e; --bad-soft: #fbe6e4;
+    --shadow: 0 1px 2px rgba(20,30,50,.06), 0 8px 24px rgba(20,30,50,.08);
+  }
+  :root[data-theme="dark"] {
+    --bg: #0e1218; --side: #141a22; --surface: #171e28; --soft: #1d2530; --text: #e7ecf3; --muted: #93a1b3;
+    --line: #273140; --accent: #7c8bff; --accent-2: #b08cff; --accent-soft: #232a4d; --accent-ink: #0e1218;
+    --good: #55d08c; --good-soft: #14301f; --warn: #f0b84d; --warn-soft: #382a0e; --bad: #ff8b82; --bad-soft: #3b1a18;
+    --shadow: 0 8px 24px rgba(0,0,0,.4);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15.5px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  input, textarea, select { font: inherit; color: var(--text); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+  .grad { background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
+
+  /* ---------- login ---------- */
+  #login { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px;
+    background: radial-gradient(1200px 600px at 20% -10%, var(--accent-soft), transparent), var(--bg); }
+  .login-card { width: 100%; max-width: 400px; background: var(--surface); border: 1px solid var(--line);
+    border-radius: 20px; padding: 32px 28px; box-shadow: var(--shadow); }
+  .logo { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; color: #fff; font-size: 22px; }
+  .login-card h1 { margin: 16px 0 4px; font-size: 1.5rem; letter-spacing: -.02em; }
+  .login-card p.sub { margin: 0 0 20px; color: var(--muted); }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: .82rem; font-weight: 600; margin-bottom: 4px; }
+  .field input { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); }
+  .btn { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 10px 14px; font-weight: 600; }
+  .btn:hover { background: var(--soft); }
+  .btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; border: 0; }
+  .btn.primary:hover { filter: brightness(1.06); }
+  .btn.block { width: 100%; }
+  .btn.small { padding: 5px 10px; font-size: .85rem; border-radius: 8px; }
+  .btn.danger { color: var(--bad); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .divider { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: .8rem; margin: 16px 0; }
+  .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .sso { display: grid; gap: 8px; }
+  .link { background: none; border: 0; color: var(--accent); padding: 0; font-weight: 600; }
+  .fine { font-size: .78rem; color: var(--muted); text-align: center; margin: 16px 0 0; }
+
+  /* ---------- layout ---------- */
+  #app { display: grid; grid-template-columns: 290px 1fr; height: 100vh; height: 100dvh; }
+  aside { background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 16px 16px 8px; font-weight: 700; letter-spacing: -.01em; }
+  .brand .logo { width: 32px; height: 32px; font-size: 16px; border-radius: 9px; }
+  .side-top { padding: 8px 12px; display: grid; gap: 8px; }
+  .new-chat { display: flex; align-items: center; gap: 8px; justify-content: center; }
+  .side-search { width: 100%; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); font-size: .9rem; }
+  .filters { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .filters input, .filters select { width: 100%; padding: 6px 8px; font-size: .8rem; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); }
+  .side-label { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 10px 16px 4px; }
+  #history { flex: 1; overflow-y: auto; padding: 0 8px; min-height: 0; }
+  .h-item { position: relative; display: flex; align-items: center; width: 100%; text-align: left; border: 0; background: none;
+    padding: 8px 32px 8px 10px; border-radius: 9px; }
+  .h-item:hover, .h-item[aria-current="true"] { background: var(--soft); }
+  .h-item .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9rem; display: block; }
+  .h-item .m { display: block; font-size: .75rem; color: var(--muted); }
+  .h-del { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: none; color: var(--muted);
+    opacity: 0; padding: 4px 6px; border-radius: 6px; }
+  .h-item:hover .h-del, .h-del:focus-visible { opacity: 1; }
+  .h-del:hover { color: var(--bad); background: var(--bad-soft); }
+  .side-empty { color: var(--muted); font-size: .85rem; padding: 12px; }
+  .user { border-top: 1px solid var(--line); padding: 10px 12px; position: relative; }
+  .user-btn { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; padding: 6px; border-radius: 10px; text-align: left; }
+  .user-btn:hover { background: var(--soft); }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; flex: none; }
+  .user-name { font-weight: 600; font-size: .9rem; line-height: 1.2; }
+  .user-plan { font-size: .75rem; color: var(--muted); }
+  .menu { position: absolute; bottom: 62px; left: 12px; right: 12px; background: var(--surface); border: 1px solid var(--line);
+    border-radius: 12px; box-shadow: var(--shadow); padding: 6px; z-index: 20; }
+  .menu button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 9px 10px; border-radius: 8px; }
+  .menu button:hover { background: var(--soft); }
+  .menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
+
+  main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .topbar { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  .topbar .title { font-weight: 600; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .icon-btn { border: 0; background: none; width: 36px; height: 36px; border-radius: 9px; display: grid; place-items: center; font-size: 17px; }
+  .icon-btn:hover { background: var(--soft); }
+  #menu-toggle { display: none; }
+  .pill { font-size: .75rem; padding: 3px 10px; border-radius: 999px; background: var(--soft); color: var(--muted); }
+
+  #scroll { flex: 1; overflow-y: auto; scroll-behavior: smooth; }
+  .thread { max-width: 780px; margin: 0 auto; padding: 24px 16px 12px; }
+  .msg { display: flex; gap: 12px; margin-bottom: 22px; animation: rise .25s ease both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+  @media (prefers-reduced-motion: reduce) { .msg, .dot { animation: none !important; } }
+  .msg.user { justify-content: flex-end; }
+  .bubble { background: var(--accent); color: var(--accent-ink); padding: 10px 16px; border-radius: 18px 18px 4px 18px; max-width: 80%; white-space: pre-wrap; word-break: break-word; }
+  :root:not([data-theme="dark"]) .bubble { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; }
+  .bot-av { width: 32px; height: 32px; border-radius: 10px; flex: none; display: grid; place-items: center; color: #fff; font-size: 15px; }
+  .bot-body { flex: 1; min-width: 0; }
+  .bot-body > p { margin: 4px 0 10px; }
+  .typing { display: inline-flex; align-items: center; gap: 4px; padding: 10px 0; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: bounce 1.2s infinite ease-in-out; }
+  .dot:nth-child(2) { animation-delay: .15s; } .dot:nth-child(3) { animation-delay: .3s; }
+  @keyframes bounce { 0%, 60%, 100% { opacity: .3; transform: none; } 30% { opacity: 1; transform: translateY(-4px); } }
+  .status { color: var(--muted); font-size: .88rem; margin-left: 8px; }
+
+  .welcome { text-align: center; padding: 8vh 0 24px; }
+  .welcome .logo { margin: 0 auto 16px; width: 56px; height: 56px; font-size: 28px; border-radius: 16px; }
+  .welcome h2 { font-size: 1.8rem; margin: 0 0 6px; letter-spacing: -.02em; }
+  .welcome p { color: var(--muted); margin: 0 auto; max-width: 520px; }
+  .suggest { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 28px; text-align: left; }
+  .suggest button { border: 1px solid var(--line); background: var(--surface); border-radius: 14px; padding: 14px; text-align: left; }
+  .suggest button:hover { border-color: var(--accent); background: var(--accent-soft); }
+  .suggest b { display: block; font-size: .85rem; margin-bottom: 2px; }
+  .suggest span { font-size: .82rem; color: var(--muted); }
+
+  /* cards inside chat */
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 12px; }
+  .card h3 { font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 10px; }
+  .crit { list-style: none; margin: 0; padding: 0; }
+  .crit li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .crit li:last-child { border-bottom: 0; }
+  .crit .k { color: var(--muted); width: 130px; font-size: .88rem; }
+  .crit .v { flex: 1; font-weight: 600; }
+  .tag { font-size: .72rem; padding: 2px 8px; border-radius: 999px; font-weight: 600; }
+  .tag.firm { background: var(--accent-soft); color: var(--accent); }
+  .tag.pref { background: var(--soft); color: var(--muted); }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .note { padding: 10px 14px; border-radius: 10px; margin-bottom: 10px; font-size: .92rem; }
+  .note.error { background: var(--bad-soft); color: var(--bad); }
+  .note.warn { background: var(--warn-soft); color: var(--warn); }
+  .outcome { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+  .badge { display: inline-block; padding: 5px 14px; border-radius: 999px; font-weight: 700; }
+  .badge.good { background: var(--good-soft); color: var(--good); }
+  .badge.warn { background: var(--warn-soft); color: var(--warn); }
+  .badge.bad { background: var(--bad-soft); color: var(--bad); }
+  .muted { color: var(--muted); }
+  .conf { min-width: 170px; font-size: .82rem; color: var(--muted); }
+  .meter { height: 7px; background: var(--soft); border-radius: 99px; overflow: hidden; margin-top: 4px; }
+  .meter > span { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+  .median { font-size: 2rem; font-weight: 700; letter-spacing: -.02em; margin: 0; }
+  .range-bar { position: relative; height: 34px; margin: 20px 0 4px; }
+  .range-bar .full { position: absolute; top: 14px; left: 0; right: 0; height: 6px; background: var(--soft); border-radius: 99px; }
+  .range-bar .mid { position: absolute; top: 9px; height: 16px; background: var(--accent); opacity: .85; border-radius: 4px; }
+  .range-bar .med { position: absolute; top: 4px; width: 3px; height: 26px; background: var(--text); border-radius: 2px; }
+  .range-ends { display: flex; justify-content: space-between; font-size: .8rem; color: var(--muted); }
+  .legend { font-size: .82rem; color: var(--muted); margin: 8px 0 0; }
+  dl.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 0 0 8px; }
+  dl.facts dt { font-size: .76rem; color: var(--muted); } dl.facts dd { margin: 0; font-weight: 600; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 640px) { .cols { grid-template-columns: 1fr; } }
+  .pc { list-style: none; padding: 0; margin: 0; }
+  .pc li { padding: 6px 0 6px 12px; border-left: 3px solid var(--line); margin-bottom: 8px; }
+  .pc.pros li { border-color: var(--good); } .pc.cons li { border-color: var(--warn); }
+  .pc .fig { display: block; font-size: .8rem; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  th, td { text-align: left; padding: 7px 4px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-size: .76rem; } td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .msg-actions { display: flex; gap: 4px; margin-top: 4px; }
+  .msg-actions .icon-btn { width: 30px; height: 30px; font-size: 14px; color: var(--muted); }
+  .msg-actions .icon-btn.on { color: var(--accent); background: var(--accent-soft); }
+
+  /* composer */
+  .composer-wrap { padding: 8px 16px 14px; }
+  .composer { max-width: 780px; margin: 0 auto; border: 1px solid var(--line); background: var(--surface); border-radius: 22px;
+    box-shadow: var(--shadow); display: flex; align-items: flex-end; gap: 6px; padding: 8px 8px 8px 16px; }
+  .composer:focus-within { border-color: var(--accent); }
+  .composer textarea { flex: 1; border: 0; outline: 0; resize: none; background: none; max-height: 180px; padding: 8px 0; line-height: 1.45; }
+  .send { width: 38px; height: 38px; border-radius: 50%; border: 0; color: #fff; display: grid; place-items: center; font-size: 17px; flex: none; }
+  .send:disabled { opacity: .35; cursor: not-allowed; }
+  .hint { max-width: 780px; margin: 6px auto 0; display: flex; justify-content: space-between; font-size: .75rem; color: var(--muted); padding: 0 8px; gap: 12px; }
+  .hint .ok { color: var(--good); }
+
+  /* modal + toast */
+  .modal-bg { position: fixed; inset: 0; background: rgba(10,14,20,.5); z-index: 40; display: grid; place-items: center; padding: 16px; }
+  .modal { background: var(--surface); border-radius: 18px; width: 100%; max-width: 480px; padding: 24px; box-shadow: var(--shadow); max-height: 90vh; overflow-y: auto; }
+  .modal h2 { margin: 0 0 4px; } .modal .sub { color: var(--muted); margin: 0 0 16px; }
+  .set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .set-row small { display: block; color: var(--muted); }
+  .set-row select { padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); }
+  .switch { position: relative; width: 42px; height: 24px; flex: none; }
+  .switch input { opacity: 0; position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+  .switch span { position: absolute; inset: 0; background: var(--line); border-radius: 99px; transition: .2s; pointer-events: none; }
+  .switch span::after { content: ""; position: absolute; width: 18px; height: 18px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .2s; }
+  .switch input:checked + span { background: var(--accent); } .switch input:checked + span::after { transform: translateX(18px); }
+  .switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .soon { font-size: .68rem; background: var(--soft); color: var(--muted); padding: 1px 7px; border-radius: 99px; margin-left: 6px; font-weight: 600; }
+  #toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg);
+    padding: 10px 18px; border-radius: 999px; z-index: 60; font-size: .9rem; box-shadow: var(--shadow); }
+
+  @media (max-width: 800px) {
+    #app { grid-template-columns: 1fr; }
+    aside { position: fixed; inset: 0 auto 0 0; width: 300px; max-width: 86vw; z-index: 30; transform: translateX(-100%); transition: transform .2s; }
+    aside.open { transform: none; box-shadow: var(--shadow); }
+    #menu-toggle { display: grid; }
+    .scrim { position: fixed; inset: 0; background: rgba(10,14,20,.45); z-index: 25; }
+    .bubble { max-width: 92%; }
+  }
+</style>
+</head>
+<body>
+
+<!-- LOGIN (placeholder: nothing is sent to a server) -->
+<div id="login" hidden>
+  <form class="login-card" id="login-form">
+    <div class="logo grad" aria-hidden="true">⌂</div>
+    <h1 id="login-title">Welcome to HomeWise</h1>
+    <p class="sub">Your AI advisor for HDB resale prices.</p>
+    <div class="field" id="name-field" hidden><label for="l-name">Name</label><input id="l-name" autocomplete="name" placeholder="Alex Tan"></div>
+    <div class="field"><label for="l-email">Email</label><input id="l-email" type="email" autocomplete="email" placeholder="you@example.com" required></div>
+    <div class="field"><label for="l-pass">Password</label><input id="l-pass" type="password" autocomplete="current-password" placeholder="••••••••" required minlength="4"></div>
+    <button class="btn primary block" id="login-submit" type="submit">Log in</button>
+    <div class="divider">or</div>
+    <div class="sso">
+      <button class="btn block" type="button" data-soon="Singpass login">Continue with Singpass</button>
+      <button class="btn block" type="button" data-soon="Google login">Continue with Google</button>
+      <button class="btn block" type="button" id="guest">Continue as guest</button>
+    </div>
+    <p class="fine"><span id="switch-text">New here?</span> <button class="link" type="button" id="switch-mode">Create an account</button></p>
+    <p class="fine">Demo sign-in only. Accounts are not real and nothing leaves your browser.</p>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <aside id="side" aria-label="Sidebar">
+    <div class="brand"><div class="logo grad" aria-hidden="true">⌂</div> HomeWise</div>
+    <div class="side-top">
+      <button class="btn new-chat" id="new-chat">＋ New search</button>
+      <input class="side-search" id="side-search" type="search" placeholder="Search past searches" aria-label="Search past searches">
+      <div class="filters">
+        <input id="f-town" list="towns" placeholder="Town" aria-label="Filter by town">
+        <select id="f-type" aria-label="Filter by flat type"><option value="">Any type</option></select>
+      </div>
+      <datalist id="towns"></datalist>
+    </div>
+    <div class="side-label">Past searches</div>
+    <div id="history" role="list"></div>
+    <div class="user">
+      <div class="menu" id="user-menu" hidden>
+        <button data-act="settings">⚙ Settings</button>
+        <button data-soon="Upgrade">★ Upgrade plan <span class="soon">Soon</span></button>
+        <button data-soon="Help centre">? Help &amp; feedback <span class="soon">Soon</span></button>
+        <hr>
+        <button data-act="logout">↩ Log out</button>
+      </div>
+      <button class="user-btn" id="user-btn" aria-haspopup="menu" aria-expanded="false">
+        <span class="avatar grad" id="u-av">G</span>
+        <span><span class="user-name" id="u-name">Guest</span><br><span class="user-plan" id="u-plan">Free plan</span></span>
+      </button>
+    </div>
+  </aside>
+
+  <main>
+    <div class="topbar">
+      <button class="icon-btn" id="menu-toggle" aria-label="Open sidebar">☰</button>
+      <div class="title" id="chat-title">New search</div>
+      <span class="pill" id="basis">…</span>
+      <button class="icon-btn" id="share" aria-label="Share conversation" title="Share">⇪</button>
+      <button class="icon-btn" id="theme" aria-label="Toggle theme" title="Toggle theme">◐</button>
+    </div>
+    <div id="scroll"><div class="thread" id="thread"></div></div>
+    <div class="composer-wrap">
+      <form class="composer" id="composer">
+        <textarea id="input" rows="1" aria-label="Describe the flat you are looking for" aria-describedby="counter"
+          placeholder="Describe the flat you want: town, type, storey, size, lease, budget…"></textarea>
+        <button class="send grad" id="send" aria-label="Send" disabled>↑</button>
+      </form>
+      <div class="hint"><span id="counter">0 / 40 characters minimum</span><span id="disclaimer">Indicative only — not financial advice.</span></div>
+    </div>
+  </main>
+</div>
+
+<div class="modal-bg" id="settings" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="set-title">
+    <h2 id="set-title">Settings</h2><p class="sub">Preferences are stored in this browser only.</p>
+    <div class="set-row"><div>Theme<small>Light, dark or follow your device</small></div>
+      <select id="set-theme"><option value="auto">System</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
+    <div class="set-row"><div>Email me saved-search updates <span class="soon">Soon</span><small>Be alerted when new sales match</small></div>
+      <label class="switch"><input type="checkbox" data-pref="alerts" aria-label="Email alerts"><span></span></label></div>
+    <div class="set-row"><div>Remember my criteria <span class="soon">Soon</span><small>Prefill town and flat type next time</small></div>
+      <label class="switch"><input type="checkbox" data-pref="remember" aria-label="Remember criteria"><span></span></label></div>
+    <div class="set-row"><div>Export my searches <span class="soon">Soon</span><small>Download as CSV or PDF</small></div>
+      <button class="btn small" data-soon="Export">Export</button></div>
+    <div class="actions" style="justify-content:flex-end;margin-top:16px"><button class="btn primary" id="set-close">Done</button></div>
+  </div>
+</div>
+<div id="toast" role="status" hidden></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const money = (v) => (v == null ? "n/a" : "$" + Math.round(v).toLocaleString("en-US"));
+const num = (v) => Number(v).toLocaleString("en-US", { maximumFractionDigits: 2 });
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  del(k) { try { localStorage.removeItem(k); } catch {} },
+};
+
+let info = null, user = null, busy = false, pending = null, entries = [], activeId = null;
+
+const SUGGESTIONS = [
+  ["4-room in Tampines", "4 room flat in Tampines, storey 7 and above, at least 90 sqm, 70 years lease, $550k to $650k"],
+  ["Executive in Hougang", "Executive flat in Hougang, storey 7 and above, 100 sqm, 60 years lease remaining, 500-600k"],
+  ["Budget 3-room", "3 room in Queenstown or Bishan, high floor, budget under $450k, at least 60 years lease"],
+  ["Big and central", "5 room flat in Bukit Merah, at least 110 sqm, storey 10 and above, budget up to $1.1m"],
+];
+
+async function api(path, options) {
+  try {
+    const res = await fetch(path, options);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok && !data.error) data.error = `Request failed (${res.status}).`;
+    return data;
+  } catch { return { error: "Could not reach the server. Is web_app.py still running?" }; }
+}
+
+let toastTimer;
+function toast(text) {
+  const t = $("toast"); t.textContent = text; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 2400);
+}
+document.addEventListener("click", (e) => {
+  const s = e.target.closest("[data-soon]");
+  if (s) toast(`${s.dataset.soon} is coming soon.`);
+});
+
+/* ---------- theme ---------- */
+function applyTheme(mode) {
+  const dark = mode === "dark" || (mode === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+}
+let themeMode = store.get("hdb_theme", "auto");
+applyTheme(themeMode);
+$("theme").onclick = () => {
+  themeMode = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  store.set("hdb_theme", themeMode); applyTheme(themeMode); $("set-theme").value = themeMode;
+};
+
+/* ---------- login (placeholder) ---------- */
+let signup = false;
+function setSignup(on) {
+  signup = on;
+  $("name-field").hidden = !on;
+  $("login-title").textContent = on ? "Create your account" : "Welcome to HomeWise";
+  $("login-submit").textContent = on ? "Sign up" : "Log in";
+  $("switch-text").textContent = on ? "Already have an account?" : "New here?";
+  $("switch-mode").textContent = on ? "Log in" : "Create an account";
+  $("l-pass").autocomplete = on ? "new-password" : "current-password";
+}
+$("switch-mode").onclick = () => setSignup(!signup);
+function signIn(u) {
+  user = u; store.set("hdb_user", u);
+  $("login").hidden = true; $("app").hidden = false;
+  $("u-name").textContent = u.name; $("u-av").textContent = u.name[0].toUpperCase();
+  $("u-plan").textContent = u.guest ? "Guest" : "Free plan";
+  startApp();
+}
+$("login-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const email = $("l-email").value.trim();
+  const name = ($("l-name").value.trim()) || email.split("@")[0].replace(/[._]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  signIn({ name, email, guest: false });
+});
+$("guest").onclick = () => signIn({ name: "Guest", email: "", guest: true });
+
+$("user-btn").onclick = () => {
+  const open = $("user-menu").hidden;
+  $("user-menu").hidden = !open; $("user-btn").setAttribute("aria-expanded", String(open));
+};
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".user")) { $("user-menu").hidden = true; $("user-btn").setAttribute("aria-expanded", "false"); }
+});
+$("user-menu").onclick = (e) => {
+  const act = e.target.closest("[data-act]")?.dataset.act;
+  if (act === "settings") { $("settings").hidden = false; $("user-menu").hidden = true; $("set-close").focus(); }
+  if (act === "logout") { store.del("hdb_user"); location.reload(); }
+};
+$("set-close").onclick = () => ($("settings").hidden = true);
+$("settings").addEventListener("click", (e) => { if (e.target === $("settings")) $("settings").hidden = true; });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { $("settings").hidden = true; closeSide(); } });
+$("set-theme").onchange = (e) => { themeMode = e.target.value; store.set("hdb_theme", themeMode); applyTheme(themeMode); };
+document.querySelectorAll("[data-pref]").forEach((box) => {
+  box.checked = store.get("hdb_pref_" + box.dataset.pref, false);
+  box.onchange = () => { store.set("hdb_pref_" + box.dataset.pref, box.checked); toast("Saved (demo setting)."); };
+});
+
+/* ---------- sidebar ---------- */
+const openSide = () => { $("side").classList.add("open"); const s = document.createElement("div"); s.className = "scrim"; s.id = "scrim"; s.onclick = closeSide; document.body.append(s); };
+const closeSide = () => { $("side").classList.remove("open"); $("scrim")?.remove(); };
+$("menu-toggle").onclick = openSide;
+$("share").onclick = () => toast("Sharing is coming soon.");
+
+async function loadHistory() {
+  const q = new URLSearchParams({ town: $("f-town").value, flat_type: $("f-type").value });
+  const data = await api("/api/history?" + q);
+  entries = data.entries || [];
+  renderHistory();
+}
+function renderHistory() {
+  const term = $("side-search").value.trim().toLowerCase();
+  const shown = entries.filter((e) => !term || (e.summary + " " + e.query).toLowerCase().includes(term));
+  $("history").innerHTML = shown.length ? shown.map((e) => {
+    const r = e.result, med = r.price_range ? money(r.price_range.median) : "no range";
+    return `<div class="h-item" role="listitem" aria-current="${e.query_id === activeId}" data-id="${esc(e.query_id)}" tabindex="0">
+      <span style="min-width:0;flex:1"><span class="t">${esc(e.summary)}</span><span class="m">${esc(r.label)} · ${med}</span></span>
+      <button class="h-del" data-del="${esc(e.query_id)}" aria-label="Delete search" title="Delete">✕</button></div>`;
+  }).join("") : `<div class="side-empty">${entries.length ? "No searches match." : "No saved searches yet."}</div>`;
+}
+$("history").onclick = async (e) => {
+  const del = e.target.closest("[data-del]");
+  if (del) {
+    e.stopPropagation();
+    if (!confirm("Delete this saved search?")) return;
+    const res = await api("/api/history/" + del.dataset.del, { method: "DELETE" });
+    if (res.error) return toast(res.error);
+    if (activeId === del.dataset.del) newChat();
+    return loadHistory();
+  }
+  const item = e.target.closest("[data-id]");
+  if (item) openEntry(entries.find((x) => x.query_id === item.dataset.id));
+};
+$("history").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.dataset.id) e.target.click(); });
+$("side-search").oninput = renderHistory;
+let ft; $("f-town").oninput = () => { clearTimeout(ft); ft = setTimeout(loadHistory, 250); };
+$("f-type").onchange = loadHistory;
+$("new-chat").onclick = () => { newChat(); closeSide(); };
+
+/* ---------- chat ---------- */
+const thread = $("thread");
+const scrollDown = () => { const s = $("scroll"); s.scrollTop = s.scrollHeight; };
+function addUser(text) {
+  thread.insertAdjacentHTML("beforeend", `<div class="msg user"><div class="bubble">${esc(text)}</div></div>`);
+  scrollDown();
+}
+function addBot(html, extra = "") {
+  const el = document.createElement("div");
+  el.className = "msg"; el.innerHTML = `<div class="bot-av grad" aria-hidden="true">⌂</div><div class="bot-body ${extra}">${html}</div>`;
+  thread.append(el); scrollDown();
+  return el.querySelector(".bot-body");
+}
+function setBusy(on) { busy = on; updateComposer(); }
+let typingEl = null, typingTimer = null;
+function showTyping(label) {
+  const start = Date.now();
+  typingEl = addBot(`<div class="typing" role="status"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="status"></span></div>`);
+  const status = typingEl.querySelector(".status");
+  const tick = () => { const s = Math.floor((Date.now() - start) / 1000); status.textContent = s >= 6 ? `${label} (${s}s, the AI may retry)` : label; };
+  tick(); typingTimer = setInterval(tick, 1000);
+}
+function hideTyping() { clearInterval(typingTimer); typingEl?.closest(".msg").remove(); typingEl = null; }
+
+function newChat() {
+  activeId = null; pending = null; thread.innerHTML = "";
+  $("chat-title").textContent = "New search";
+  const name = user && !user.guest ? user.name.split(" ")[0] : "there";
+  thread.innerHTML = `<div class="welcome"><div class="logo grad" aria-hidden="true">⌂</div>
+    <h2>Hi ${esc(name)}, what home are you after?</h2>
+    <p>Describe a flat in your own words. I'll check it against ${info ? info.record_count.toLocaleString("en-US") : ""} recent resale sales and tell you what's realistic.</p>
+    <div class="suggest">${SUGGESTIONS.map((s, i) => `<button data-sg="${i}"><b>${esc(s[0])}</b><span>${esc(s[1].slice(0, 70))}…</span></button>`).join("")}</div></div>`;
+  renderHistory(); $("input").focus();
+}
+thread.onclick = (e) => {
+  const sg = e.target.closest("[data-sg]");
+  if (sg) { $("input").value = SUGGESTIONS[+sg.dataset.sg][1]; autosize(); updateComposer(); $("input").focus(); }
+};
+
+function updateComposer() {
+  const len = $("input").value.split(/\s+/).filter(Boolean).join(" ").length;
+  const min = info ? info.min_query_length : 40;
+  const ok = len >= min;
+  $("counter").innerHTML = len === 0 ? `${min}+ characters for best results` : ok ? `<span class="ok">${len} characters</span>` : `${len} / ${min} characters minimum`;
+  $("send").disabled = !ok || busy;
+}
+function autosize() { const t = $("input"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 180) + "px"; }
+$("input").addEventListener("input", () => { autosize(); updateComposer(); });
+$("input").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!$("send").disabled) $("composer").requestSubmit(); }
+});
+
+$("composer").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if ($("send").disabled) return;
+  const text = $("input").value.trim();
+  $("input").value = ""; autosize();
+  if (!activeId && !thread.querySelector(".msg")) { thread.innerHTML = ""; }
+  if (thread.querySelector(".welcome")) thread.innerHTML = "";
+  disablePending();
+  addUser(text);
+  if ($("chat-title").textContent === "New search") $("chat-title").textContent = text.slice(0, 60);
+  setBusy(true); showTyping("Reading your request");
+  const data = await api("/api/parse", { method: "POST", body: JSON.stringify({ query: text }) });
+  hideTyping(); setBusy(false);
+  if (data.error) {
+    addBot([...(data.notes || []).map((n) => `<div class="note warn">${esc(n)}</div>`),
+      `<div class="note error">${esc(data.error)}</div>`, `<p class="muted">Try rewording your request and send it again.</p>`].join(""));
+    return;
+  }
+  pending = data; showConfirm(data);
+});
+
+function splitLine(line) {
+  const m = line.match(/^(.*?): (.*) \((firm|preference)\)$/);
+  return m ? { k: m[1], v: m[2], firm: m[3] === "firm" } : { k: "", v: line, firm: false };
+}
+function critList(lines) {
+  return `<ul class="crit">` + lines.map((line) => {
+    const { k, v, firm } = splitLine(line);
+    return `<li><span class="k">${esc(k)}</span><span class="v">${esc(v)}</span><span class="tag ${firm ? "firm" : "pref"}">${firm ? "Firm" : "Preference"}</span></li>`;
+  }).join("") + `</ul>`;
+}
+
+function showConfirm(data) {
+  const un = data.criteria.unresolved || [];
+  const body = addBot(
+    (data.notes || []).map((n) => `<div class="note warn">${esc(n)}</div>`).join("") +
+    `<p>Here's how I understood your request. Is this right?</p>
+     <div class="card"><h3>Search criteria</h3>${critList(data.lines)}
+       ${un.length ? `<div class="note warn" style="margin:10px 0 0">Not understood: ${esc(un.join("; "))}</div>` : ""}
+       <div class="actions"><button class="btn primary" data-go>Search with these criteria</button>
+         <button class="btn" data-edit>Edit my request</button></div></div>`, "confirm");
+  body.querySelector("[data-go]").focus({ preventScroll: true });
+}
+function disablePending() {
+  pending = null;
+  thread.querySelectorAll(".confirm .actions button").forEach((b) => (b.disabled = true));
+}
+thread.addEventListener("click", async (e) => {
+  const body = e.target.closest(".confirm");
+  if (!body || !pending) return;
+  if (e.target.closest("[data-edit]")) {
+    const q = pending.query; disablePending();
+    addBot(`<p>No problem. Edit your request below and send it again.</p>`);
+    $("input").value = q; autosize(); updateComposer(); $("input").focus();
+  } else if (e.target.closest("[data-go]")) {
+    const { query, criteria } = pending; disablePending();
+    setBusy(true); showTyping("Searching sales and analysing");
+    const data = await api("/api/search", { method: "POST", body: JSON.stringify({ query, criteria }) });
+    hideTyping(); setBusy(false);
+    if (data.error) { addBot(`<div class="note error">${esc(data.error)}</div>`); return; }
+    activeId = data.entry.query_id;
+    addBot((data.warnings || []).map((w) => `<div class="note warn">${esc(w)}</div>`).join("") +
+      `<p>Here's what the recent sales say:</p>` + renderResult(data.entry) + messageActions(data.entry));
+    loadHistory();
+  }
+});
+
+function openEntry(entry) {
+  if (!entry) return;
+  closeSide(); pending = null; activeId = entry.query_id; thread.innerHTML = "";
+  $("chat-title").textContent = entry.summary;
+  addUser(entry.query);
+  addBot(`<p>Here's what the recent sales say:</p>` + renderResult(entry) + messageActions(entry));
+  $("scroll").scrollTop = 0; renderHistory();
+}
+
+function messageActions(entry) {
+  const id = esc(entry.query_id);
+  return `<div class="msg-actions" data-q="${id}">
+    <button class="icon-btn" data-copy aria-label="Copy summary" title="Copy summary">⧉</button>
+    <button class="icon-btn" data-vote="up" aria-label="Good answer" title="Good answer">👍</button>
+    <button class="icon-btn" data-vote="down" aria-label="Bad answer" title="Bad answer">👎</button>
+    <button class="icon-btn" data-rerun aria-label="Run again" title="Run again">↻</button>
+    <button class="icon-btn" data-soon="Save to favourites" aria-label="Save to favourites" title="Favourite">☆</button></div>`;
+}
+thread.addEventListener("click", async (e) => {
+  const wrap = e.target.closest(".msg-actions");
+  if (!wrap) return;
+  const entry = entries.find((x) => x.query_id === wrap.dataset.q);
+  if (e.target.closest("[data-copy]")) {
+    const r = entry?.result; if (!r) return;
+    const p = r.price_range;
+    const text = `${r.label} (${r.match_count} sales)` + (p ? `, median ${money(p.median)}, middle half ${money(p.p25)}-${money(p.p75)}` : "") + `\n${entry.query}`;
+    try { await navigator.clipboard.writeText(text); toast("Summary copied."); } catch { toast("Could not copy."); }
+  } else if (e.target.closest("[data-vote]")) {
+    const b = e.target.closest("[data-vote]");
+    wrap.querySelectorAll("[data-vote]").forEach((x) => x.classList.toggle("on", x === b && !b.classList.contains("on")));
+    toast("Thanks for the feedback (demo only).");
+  } else if (e.target.closest("[data-rerun]") && entry) {
+    newChat(); thread.innerHTML = ""; $("input").value = entry.query; autosize(); updateComposer(); $("input").focus();
+  }
+});
+
+/* ---------- result rendering ---------- */
+function labelClass(label) {
+  const l = label.toLowerCase();
+  if (/unrealistic|no match/.test(l)) return "bad";
+  if (l.includes("tight")) return "warn";
+  return l.includes("achievable") ? "good" : "warn";
+}
+function priceBar(p) {
+  const span = p.max - p.min || 1;
+  const pos = (v) => Math.min(100, Math.max(0, ((v - p.min) / span) * 100));
+  return `<div class="range-bar" role="img" aria-label="Prices from ${money(p.min)} to ${money(p.max)}, middle half ${money(p.p25)} to ${money(p.p75)}, median ${money(p.median)}">
+      <div class="full"></div><div class="mid" style="left:${pos(p.p25)}%;width:${Math.max(1, pos(p.p75) - pos(p.p25))}%"></div>
+      <div class="med" style="left:calc(${pos(p.median)}% - 1px)"></div></div>
+    <div class="range-ends"><span>${money(p.min)}</span><span>${money(p.max)}</span></div>
+    <p class="legend">Coloured band = middle half of prices (${money(p.p25)} – ${money(p.p75)}). Dark line = median. Per sqm: ${money(p.per_sqm_p25)} – ${money(p.per_sqm_p75)}.</p>`;
+}
+function renderResult(entry) {
+  const r = entry.result, w = info.window, conf = Math.round(r.confidence * 100);
+  let html = `<div class="card"><div class="outcome"><div><span class="badge ${labelClass(r.label)}">${esc(r.label)}</span>
+      <div class="muted" style="margin-top:6px">${r.match_count} matching sale${r.match_count === 1 ? "" : "s"}, ${esc(w[0])} to ${esc(w[1])}</div></div>
+      <div class="conf">Confidence ${r.confidence.toFixed(2)}
+        <div class="meter" role="meter" aria-valuenow="${conf}" aria-valuemin="0" aria-valuemax="100" aria-label="Confidence"><span style="width:${conf}%"></span></div></div></div></div>`;
+  const p = r.price_range;
+  if (p) html += `<div class="card"><h3>Price range</h3><p class="median">${money(p.median)} <span class="muted" style="font-size:.9rem;font-weight:400">median</span></p>${priceBar(p)}</div>`;
+  else if (r.match_count > 0) html += `<div class="note warn">Price range withheld: too few matching sales to be a reliable benchmark.</div>`;
+  const pr = r.profile;
+  if (pr) {
+    const s = pr.representative;
+    html += `<div class="card"><h3>Typical flat</h3><dl class="facts">
+      <div><dt>Type &amp; model</dt><dd>${esc(pr.common_flat_type)} ${esc(pr.common_flat_model)}</dd></div>
+      <div><dt>Most common town</dt><dd>${esc(pr.common_town)}</dd></div>
+      <div><dt>Median floor area</dt><dd>${num(pr.median_floor_area_sqm)} sqm</dd></div>
+      <div><dt>Median lease left</dt><dd>${num(pr.median_lease_years)} years</dd></div>
+      <div><dt>Typical storey</dt><dd>${esc(pr.typical_storey_band)}</dd></div></dl>
+      ${pr.summary ? `<p style="margin:8px 0 0">${esc(pr.summary)}</p>` : ""}
+      <p class="legend"><strong>Representative sale:</strong> Blk ${esc(s.block)} ${esc(s.street_name)}, ${esc(s.storey_range)}, ${num(s.floor_area_sqm)} sqm, ${esc(s.remaining_lease)}, ${money(s.resale_price)} (${esc(s.month)})</p></div>`;
+  }
+  const b = r.binding_constraint;
+  if (b || r.shortfall) {
+    html += `<div class="card"><h3>${b ? "Limiting requirement: " + esc(b.criterion) : "Budget"}</h3>`;
+    if (b) {
+      html += `<p style="margin:0">${esc(b.explanation)}</p>`;
+      if (b.matches_if_relaxed != null) html += `<p class="legend">Dropping it alone would give <strong>${b.matches_if_relaxed}</strong> matching sales.</p>`;
+    }
+    if (r.shortfall) html += `<div class="note warn" style="margin:10px 0 0">Budget shortfall: about <strong>${money(r.shortfall)}</strong> below typical prices for the rest of your criteria.</div>`;
+    html += `</div>`;
+  }
+  if (r.relaxation_triggered && r.relaxation.length)
+    html += `<div class="card"><h3>Matches if each requirement were dropped on its own</h3><table><thead><tr><th>Requirement</th><th class="n">Matching sales</th></tr></thead><tbody>` +
+      r.relaxation.map((i) => `<tr><td>${esc(i.criterion)}</td><td class="n">${i.matches_if_relaxed}</td></tr>`).join("") + `</tbody></table></div>`;
+  if (r.pros.length || r.cons.length) {
+    const list = (items, c) => `<ul class="pc ${c}">` + items.map((i) => `<li>${esc(i.point)}<span class="fig">${esc(i.figure)}</span></li>`).join("") + `</ul>`;
+    html += `<div class="card cols"><div><h3>Pros</h3>${r.pros.length ? list(r.pros, "pros") : '<span class="muted">None noted.</span>'}</div>
+      <div><h3>Trade-offs</h3>${r.cons.length ? list(r.cons, "cons") : '<span class="muted">None noted.</span>'}</div></div>`;
+  }
+  if (r.reasoning) html += `<div class="card"><h3>Reasoning</h3><p style="margin:0">${esc(r.reasoning)}</p></div>`;
+  html += [...r.flags, ...r.caveats].map((n) => `<div class="note warn"><strong>Note:</strong> ${esc(n)}</div>`).join("");
+  html += `<details><summary class="muted" style="cursor:pointer;margin-bottom:8px">Criteria used</summary><div class="card">${critList(entry.lines)}</div></details>`;
+  return html;
+}
+
+/* ---------- start ---------- */
+async function startApp() {
+  info = await api("/api/info");
+  if (info.error) { newChat(); addBot(`<div class="note error">${esc(info.error)}</div>`); return; }
+  $("basis").textContent = `${info.window[0]} → ${info.window[1]}`;
+  $("basis").title = `${info.record_count.toLocaleString("en-US")} resale transactions`;
+  $("disclaimer").textContent = "Completed sales, indicative only. Not financial advice.";
+  $("disclaimer").title = info.disclaimer;
+  $("towns").innerHTML = info.towns.map((t) => `<option value="${esc(t)}">`).join("");
+  $("f-type").innerHTML = `<option value="">Any type</option>` + info.flat_types.map((t) => `<option>${esc(t)}</option>`).join("");
+  $("set-theme").value = themeMode;
+  newChat(); updateComposer(); loadHistory();
+  info.warnings.forEach((w) => addBot(`<div class="note warn">${esc(w)}</div>`));
+}
+(function init() {
+  const saved = store.get("hdb_user", null);
+  if (saved && saved.name) signIn(saved); else $("login").hidden = false;
+})();
+</script>
+</body>
+</html>

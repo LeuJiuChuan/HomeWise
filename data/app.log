@@ -39,3 +39,17 @@
 2026-10-13 23:01:38,443 ai_manager WARNING Gemini attempt 2/3 failed: Gemini API error: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}
 2026-10-13 23:01:44,472 google_genai.models INFO AFC is enabled with max remote calls: 10.
 2026-10-13 23:02:37,364 httpx INFO HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent "HTTP/1.1 200 OK"
+2026-11-04 18:32:29,509 web_app INFO 127.0.0.1 "GET / HTTP/1.1" 200 -
+2026-11-04 18:32:29,567 web_app INFO 127.0.0.1 "GET /api/info HTTP/1.1" 200 -
+2026-11-04 18:32:29,583 web_app INFO 127.0.0.1 "GET /favicon.ico HTTP/1.1" 404 -
+2026-11-04 18:37:37,613 web_app INFO 127.0.0.1 "GET / HTTP/1.1" 200 -
+2026-11-04 18:37:37,777 web_app INFO 127.0.0.1 "GET /favicon.ico HTTP/1.1" 404 -
+2026-11-04 18:37:45,127 web_app INFO 127.0.0.1 "GET /api/info HTTP/1.1" 200 -
+2026-11-04 18:37:45,203 web_app INFO 127.0.0.1 "GET /api/history?town=&flat_type= HTTP/1.1" 200 -
+2026-11-04 18:38:03,255 web_app INFO 127.0.0.1 "GET / HTTP/1.1" 200 -
+2026-11-04 18:38:03,386 web_app INFO 127.0.0.1 "GET /api/info HTTP/1.1" 200 -
+2026-11-04 18:38:03,436 web_app INFO 127.0.0.1 "GET /api/history?town=&flat_type= HTTP/1.1" 200 -
+2026-11-04 18:40:58,442 ai_manager WARNING AI attempt 1/3 failed: GEMINI_API_KEY is not set.
+2026-11-04 18:41:01,447 ai_manager WARNING AI attempt 2/3 failed: GEMINI_API_KEY is not set.
+2026-11-04 18:41:07,449 ai_manager WARNING AI attempt 3/3 failed: GEMINI_API_KEY is not set.
+2026-11-04 18:41:07,452 web_app INFO 127.0.0.1 "POST /api/parse HTTP/1.1" 422 -

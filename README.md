@@ -32,6 +32,18 @@ Retries show `Retrying(1)` and `Retrying(2)`, including any retry wait.
 Each AI step allows three calls in total. Redirected output uses plain status
 lines instead of animation.
 
+## Web interface
+
+`web_app.py` serves a browser version of the same app (same managers, same
+saved results and AI cache) using only the standard library:
+
+```sh
+python web_app.py        # then open http://127.0.0.1:8000
+```
+
+`PORT` and `HOST` override the address. It offers new searches (with a confirm
+step), past-search filtering, re-running and deleting saved searches.
+
 ## Validate and test locally
 
 ```sh
