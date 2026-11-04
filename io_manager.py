@@ -138,8 +138,10 @@ class ConsoleIO:
     DISCLAIMER = ("These are completed sales (indicative only), not current listings. "
                   "This is a reference for setting expectations, not a valuation or financial advice.")
 
-    def __init__(self, reader: Callable[[str], str] = input):
-        self._reader = reader      # tests can pass a fake input function
+    def __init__(self, reader: Optional[Callable[[str], str]] = None):
+        # tests can pass a fake input function; None means look up input() at call time,
+        # so tests that patch builtins.input still work
+        self._reader = reader
 
     # ----------------------------------------------------------- basics ---
 
@@ -155,7 +157,7 @@ class ConsoleIO:
     def read_line(self, prompt: str) -> Optional[str]:
         """Read one line of input; returns None on Ctrl+C or end of input so it does not crash."""
         try:
-            return self._reader(prompt)
+            return (self._reader or input)(prompt)
         except (EOFError, KeyboardInterrupt):
             print()
             return None
@@ -301,3 +303,31 @@ class ConsoleIO:
             print(f"\n{number}. {heading}")
             print(f"   {result['label']} | {result['match_count']} matches | median {Formatter.money(median)} "
                   f"| confidence {result['confidence']:.2f}")
+
+# ---------------------------------------------------------------------------
+# Module-level interface: main.py and the tests call io_manager.<function>(),
+# so these forward to one shared ConsoleIO instance.
+# ---------------------------------------------------------------------------
+
+_console = ConsoleIO()
+
+MIN_QUERY_LENGTH = ConsoleIO.MIN_QUERY_LENGTH
+LINE = ConsoleIO.LINE
+DISCLAIMER = ConsoleIO.DISCLAIMER
+
+ai_progress = _console.ai_progress
+read_line = _console.read_line
+show_message = _console.show_message
+show_warning = _console.show_warning
+show_error = _console.show_error
+show_welcome = _console.show_welcome
+get_menu_choice = _console.get_menu_choice
+prompt_query = _console.prompt_query
+confirm_criteria = _console.confirm_criteria
+show_result = _console.show_result
+prompt_past_filter = _console.prompt_past_filter
+show_past_results = _console.show_past_results
+
+format_money = Formatter.money
+format_criteria_lines = Formatter.criteria_lines
+summarise_criteria = Formatter.criteria_summary

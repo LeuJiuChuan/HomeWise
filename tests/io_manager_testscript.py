@@ -1,31 +1,36 @@
-"""Test script for io_manager.py (5 test cases)
- 
-Run it from the same folder as io_manager.py:
-    python io_manager_testscript.py
- 
-No classes: each test is a plain function using assert.
-Typing is simulated by replacing input() with a fake one,
-and printed output is captured so it can be checked.
+"""Five tests for io_manager.py.
+
+Run all tests: python -m tests.test_scripts
+Run only these tests: python -m tests.io_manager_testscript
+Run directly: python tests/io_manager_testscript.py
+
+Typing is simulated by replacing input() with a fake one, and printed output
+is captured so each test can check it.
 """
 import builtins
 import contextlib
 import io
- 
+import sys
+from pathlib import Path
+
+if __name__ == "__main__" and not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 import io_manager
- 
- 
+
+
 # ---------------------------------------------------------------------------
 # Helper: pretend the user is typing, and capture what is printed
 # ---------------------------------------------------------------------------
- 
+
 def run(func, inputs, *args):
     #Call func(*args) while feeding `inputs` to input() one at a time.
- 
+
     #An item can be a string (typed, then Enter) or EOFError / KeyboardInterrupt
     #(simulates Ctrl+D / Ctrl+C). Returns (return_value, everything_printed).
-    
+
     remaining = list(inputs)
- 
+
     def fake_input(prompt=""):
         print(prompt, end="")
         if not remaining:
@@ -35,7 +40,7 @@ def run(func, inputs, *args):
             raise item
         print(item)
         return item
- 
+
     real_input = builtins.input
     builtins.input = fake_input
     buffer = io.StringIO()
@@ -45,58 +50,58 @@ def run(func, inputs, *args):
     finally:
         builtins.input = real_input  # always put the real input() back
     return value, buffer.getvalue()
- 
- 
+
+
 LONG_QUERY = "I want a 4 room flat in Punggol around 550k with a long lease"
 WINDOW = ("2025-10", "2026-09")
- 
- 
+
+
 # ---------------------------------------------------------------------------
 # Test 1: Main menu input validation
 # ---------------------------------------------------------------------------
- 
+
 def test_menu_validation():
     # Empty input -> warning; "5" and "abc" -> errors; then "1" is accepted
     value, out = run(io_manager.get_menu_choice, ["", "5", "abc", "1"])
     assert value == "1"
     assert "[!] No option entered" in out
     assert out.count("[x] Please enter 1, 2 or 3.") == 2
- 
+
     # Spaces around a valid choice are ignored
     value, _ = run(io_manager.get_menu_choice, ["  2  "])
     assert value == "2"
- 
+
     # Ctrl+C quits instead of crashing
     value, _ = run(io_manager.get_menu_choice, [KeyboardInterrupt])
     assert value == "3"
- 
- 
+
+
 # ---------------------------------------------------------------------------
 # Test 2: Buyer query validation (length, spacing, cancel)
 # ---------------------------------------------------------------------------
- 
+
 def test_query_validation():
     # Too short -> error with character count, then a valid query is accepted
     value, out = run(io_manager.prompt_query, ["4 room Punggol", LONG_QUERY])
     assert value == LONG_QUERY
     assert "(14/40 characters)" in out
- 
+
     # Padding with spaces doesn't get past the 40-character minimum
     padded = "4 room" + " " * 50 + "Punggol"
     value, out = run(io_manager.prompt_query, [padded, LONG_QUERY])
     assert value == LONG_QUERY
     assert "(14/40 characters)" in out
- 
+
     # Every way of cancelling returns None
     for cancel in ["back", "Q", KeyboardInterrupt, EOFError]:
         value, _ = run(io_manager.prompt_query, [cancel])
         assert value is None, f"expected None for {cancel!r}"
- 
- 
+
+
 # ---------------------------------------------------------------------------
 # Test 3: SQL injection input is treated as plain text
 # ---------------------------------------------------------------------------
- 
+
 def test_sql_injection_input():
     # A classic SQL injection attempt, made long enough to pass the length check
     injection = "4 room in Punggol'; DROP TABLE resale_flats; -- OR '1'='1'"
@@ -121,12 +126,12 @@ def test_sql_injection_input():
     value, out = run(io_manager.get_menu_choice, ["1; DROP TABLE users", "3"])
     assert value == "3", "menu accepted injection text"
     assert "[x] Please enter 1, 2 or 3." in out, "no error for injection in menu"
- 
- 
+
+
 # ---------------------------------------------------------------------------
 # Test 4: Criteria are shown correctly and the buyer can confirm
 # ---------------------------------------------------------------------------
- 
+
 def test_criteria_confirmation():
     criteria = {
         "towns": ["ANG MO KIO"],
@@ -137,7 +142,7 @@ def test_criteria_confirmation():
         "firm": ["town", "lease"],
         "unresolved": ["near MRT"],
     }
- 
+
     # Exact readable lines, with firm/preference tags
     assert io_manager.format_criteria_lines(criteria) == [
         "Town: ANG MO KIO (firm)",
@@ -146,23 +151,23 @@ def test_criteria_confirmation():
         "Remaining lease: at least 50 years (firm)",
         "Price: any to $350,000 (preference)",
     ]
- 
+
     # Invalid answer -> error and ask again, then "YES" confirms
     value, out = run(io_manager.confirm_criteria, ["maybe", "YES"], criteria)
     assert value is True
     assert "  - Town: ANG MO KIO (firm)" in out
     assert "Not understood: near MRT" in out
     assert "[x] Please answer y or n." in out
- 
+
     # "no" and Ctrl+C both cancel
     assert run(io_manager.confirm_criteria, ["no"], criteria)[0] is False
     assert run(io_manager.confirm_criteria, [KeyboardInterrupt], criteria)[0] is False
- 
- 
+
+
 # ---------------------------------------------------------------------------
 # Test 5: Search result display (full result and thin evidence)
 # ---------------------------------------------------------------------------
- 
+
 def test_result_display():
     result = {
         "label": "Achievable", "confidence": 0.81, "match_count": 42,
@@ -185,7 +190,7 @@ def test_result_display():
         "cons": [], "reasoning": "",
         "flags": ["Median remaining lease is under 60 years."], "caveats": [],
     }
- 
+
     # Full result: key sections appear, money is formatted, disclaimer is last
     _, out = run(io_manager.show_result, [], result, WINDOW)
     assert "Outcome: Achievable   (confidence 0.81)" in out
@@ -194,40 +199,34 @@ def test_result_display():
     assert "  - Plenty of matching sales [42 sales]" in out
     assert "Note: Median remaining lease is under 60 years." in out
     assert out.rstrip().endswith(io_manager.DISCLAIMER)
- 
+
     # Thin evidence: price range is hidden with an explanation
     result.update(label="Insufficient data", match_count=3, price_range=None)
     _, out = run(io_manager.show_result, [], result, WINDOW)
     assert "Price range withheld" in out
     assert "Price range: $" not in out
- 
- 
-# ---------------------------------------------------------------------------
-# Runner
-# ---------------------------------------------------------------------------
- 
-TESTS = [
-    test_menu_validation,
-    test_query_validation,
-    test_sql_injection_input,
-    test_criteria_confirmation,
-    test_result_display,
-]
- 
- 
+
+
 def main():
-    passed = 0
-    for test in TESTS:
+    """Run the I/O tests and return a nonzero status if any test fails."""
+    tests = [
+        test_menu_validation,
+        test_query_validation,
+        test_sql_injection_input,
+        test_criteria_confirmation,
+        test_result_display,
+    ]
+    failures = 0
+    for test in tests:
         try:
             test()
             print(f"PASS  {test.__name__}")
-            passed += 1
-        except AssertionError as error:
-            print(f"FAIL  {test.__name__}  {error}")
-        except Exception as error:  # a crash inside io_manager
-            print(f"ERROR {test.__name__}  {type(error).__name__}: {error}")
-    print(f"\n{passed}/{len(TESTS)} tests passed")
- 
- 
+        except Exception as error:
+            failures += 1
+            print(f"FAIL  {test.__name__}: {type(error).__name__}: {error}")
+    print(f"\n{len(tests) - failures}/{len(tests)} tests passed")
+    return 1 if failures else 0
+
+
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

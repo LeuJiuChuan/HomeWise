@@ -124,5 +124,107 @@
       "relaxation_triggered": true,
       "shortfall": null
     }
+  },
+  {
+    "criteria": {
+      "firm": [
+        "town",
+        "flat_type",
+        "storey",
+        "floor_area",
+        "lease",
+        "price"
+      ],
+      "flat_types": [
+        "4 ROOM"
+      ],
+      "max_area": 60.0,
+      "max_price": 800000.0,
+      "max_storey": 7.0,
+      "min_area": 60.0,
+      "min_lease_years": 60.0,
+      "min_price": 500000.0,
+      "min_storey": 7.0,
+      "towns": [
+        "HOUGANG"
+      ],
+      "unresolved": []
+    },
+    "query": "Hougang 4 room 7 stories 60sqm 60y lease 500-800k",
+    "query_id": "7313072c57e0",
+    "result": {
+      "binding_constraint": null,
+      "caveats": [
+        "The AI analysis could not be completed, so no assessment is given."
+      ],
+      "confidence": 0.0,
+      "confidence_cause": "the AI analysis was unavailable",
+      "cons": [],
+      "flags": [],
+      "label": "No matches",
+      "match_count": 0,
+      "price_range": null,
+      "profile": null,
+      "pros": [],
+      "reasoning": "",
+      "relaxation": [
+        {
+          "criterion": "town",
+          "firm": true,
+          "matches_if_relaxed": 0,
+          "median_floor_area_sqm": null,
+          "median_lease_years": null,
+          "median_price": null,
+          "typical_storey_band": null
+        },
+        {
+          "criterion": "flat_type",
+          "firm": true,
+          "matches_if_relaxed": 0,
+          "median_floor_area_sqm": null,
+          "median_lease_years": null,
+          "median_price": null,
+          "typical_storey_band": null
+        },
+        {
+          "criterion": "storey",
+          "firm": true,
+          "matches_if_relaxed": 0,
+          "median_floor_area_sqm": null,
+          "median_lease_years": null,
+          "median_price": null,
+          "typical_storey_band": null
+        },
+        {
+          "criterion": "floor_area",
+          "firm": true,
+          "matches_if_relaxed": 79,
+          "median_floor_area_sqm": 93.0,
+          "median_lease_years": 72.9,
+          "median_price": 650000,
+          "typical_storey_band": "07 TO 09"
+        },
+        {
+          "criterion": "lease",
+          "firm": true,
+          "matches_if_relaxed": 0,
+          "median_floor_area_sqm": null,
+          "median_lease_years": null,
+          "median_price": null,
+          "typical_storey_band": null
+        },
+        {
+          "criterion": "price",
+          "firm": true,
+          "matches_if_relaxed": 0,
+          "median_floor_area_sqm": null,
+          "median_lease_years": null,
+          "median_price": null,
+          "typical_storey_band": null
+        }
+      ],
+      "relaxation_triggered": true,
+      "shortfall": null
+    }
   }
 ]
