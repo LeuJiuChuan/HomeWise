@@ -111,6 +111,7 @@ jobs:
     env:
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -147,7 +148,7 @@ jobs:
           echo "VERCEL_PROJECT_ID=$project_id" >> "$GITHUB_ENV"
       - name: Check deployment credentials
         run: |
-          for name in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID; do
+          for name in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID GEMINI_API_KEY; do
             if [ -z "${!name}" ]; then
               echo "::error::$name repository secret is required for deployment."
               exit 1
@@ -183,5 +184,5 @@ jobs:
           BRANCH: ${{ github.ref_name }}
         run: |
           # Each branch owns a separate project's primary URL and Production env.
-          url=$(npx --yes vercel@latest deploy --yes --prod)
+          url=$(npx --yes vercel@latest deploy --yes --prod --env "GEMINI_API_KEY=$GEMINI_API_KEY")
           echo "$BRANCH deployment: $url" >> "$GITHUB_STEP_SUMMARY"

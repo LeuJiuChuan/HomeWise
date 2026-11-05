@@ -155,13 +155,15 @@ set to Hobby's 300-second maximum with Fluid compute enabled.
      a token restricted to `homewise` cannot deploy `homewise-staging`.
    Project IDs are available in each Vercel project's General settings.
    `.vercel/` is ignored by Git.
-4. In **each project's** Vercel settings, add `GEMINI_API_KEY` to the
-   **Production** environment. Optionally add `GEMINI_MODEL` to each.
+4. Add `GEMINI_API_KEY` as a GitHub repository secret. The workflow uses it
+   for the Docker build and passes it to each Vercel deployment as a runtime
+   environment variable. Optionally add `GEMINI_MODEL` to the **Production**
+   environment in each project's Vercel settings.
    Both branches use the Production deployment slot of their own project,
    giving staging and main separate stable URLs and runtime environments.
-   The GitHub `GEMINI_API_KEY` secret remains required for the existing Docker
-   build; it is separate from Vercel's runtime environment. Do not upload the
-   Docker image or its embedded key to Vercel.
+   When deploying manually outside GitHub Actions, set `GEMINI_API_KEY` in
+   that Vercel project's Production environment before deploying. Do not
+   upload the Docker image or its embedded key to Vercel.
 5. Keep Vercel's Git integration disconnected: GitHub Actions owns deployment.
    If the project was already imported from GitHub, disconnect it in Vercel's
    Git settings before enabling this workflow. `git.deploymentEnabled: false`
