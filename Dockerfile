@@ -12,7 +12,7 @@ WORKDIR /app
 COPY requirements.txt ./
 RUN python -m pip install --no-cache-dir -r requirements.txt
 
-COPY main.py web_app.py io_manager.py ai_manager.py data_manager.py logic_manager.py ./
+COPY main.py app.py io_manager.py ai_manager.py data_manager.py logic_manager.py ./
 COPY web ./web
 COPY docker_entrypoint.py ./
 COPY data/resale_flat_prices.csv ./data/resale_flat_prices.csv
@@ -30,4 +30,4 @@ USER 10001:10001
 EXPOSE 8000
 
 ENTRYPOINT ["python", "/app/docker_entrypoint.py"]
-CMD ["python", "web_app.py"]
+CMD ["python", "app.py"]

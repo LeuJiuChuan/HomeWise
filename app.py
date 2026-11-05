@@ -1,20 +1,15 @@
-"""Web front end for the HDB Resale Price Advisor.
+"""Web interface for local runs, Docker and Vercel.
 
-Serves web/index.html and a small JSON API on top of the same managers the CLI
-uses (ai_manager, data_manager, logic_manager). Standard library only.
-
-    python web_app.py            # http://127.0.0.1:8000
-    PORT=9000 python web_app.py
+Run ``python app.py`` and open http://127.0.0.1:8000.
+HOST and PORT override the listening address; Vercel imports the WSGI ``app``.
 """
 
-import json
-import logging
 import os
+import tempfile
 import threading
-from http import HTTPStatus
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Optional
-from urllib.parse import parse_qs, urlparse
+
+from flask import Flask, jsonify, request, send_from_directory
 
 from ai_manager import AIManager, GeminiClient
 from data_manager import (CsvTransactionLoader, JsonCacheStore, JsonResultStore,
@@ -125,94 +120,111 @@ class Advisor:
                 "summary": Formatter.criteria_summary(criteria) or entry.get("query", "")[:90]}
 
 
-class Handler(BaseHTTPRequestHandler):
-    advisor: Advisor
+def create_app(*, initialize=False):
+    app = Flask(__name__, static_folder=None)
+    app.config["MAX_CONTENT_LENGTH"] = 64 * 1024
+    startup_lock = threading.Lock()
 
-    def log_message(self, fmt, *args):
-        logging.getLogger("web_app").info("%s %s", self.address_string(), fmt % args)
+    def advisor():
+        # Initialize once per function instance, including concurrent cold requests.
+        with startup_lock:
+            if "advisor" not in app.extensions:
+                config = AppConfig()
+                hosted = bool(os.environ.get("VERCEL"))
+                if hosted:
+                    # The deployed source is read-only; keep the CSV bundled and
+                    # writes in temporary storage, without loading local history.
+                    config.data_dir = tempfile.mkdtemp(prefix="homewise-")
+                    config.data_path = os.environ.get(
+                        "HDB_DATA_PATH",
+                        os.path.join(os.path.dirname(__file__), "data", "resale_flat_prices.csv"),
+                    )
+                    config.results_path = os.path.join(config.data_dir, "results.json")
+                    config.cache_path = os.path.join(config.data_dir, "ai_cache.json")
+                    config.log_path = os.path.join(config.data_dir, "app.log")
+                config.setup_logging()
+                instance = Advisor(config)
+                error = instance.start()
+                if error:
+                    raise RuntimeError(error)
+                if hosted:
+                    instance.warnings.append(
+                        "Demo hosting: search history and AI cache are temporary, "
+                        "shared by visitors on this instance, and may reset at any time."
+                    )
+                app.extensions["advisor"] = instance
+            return app.extensions["advisor"]
 
-    def _send_json(self, payload, status=HTTPStatus.OK):
-        body = json.dumps(payload).encode("utf-8")
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
-        self.end_headers()
-        self.wfile.write(body)
+    @app.after_request
+    def disable_api_cache(response):
+        if request.path.startswith("/api/"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
 
-    def _read_json(self) -> dict:
-        try:
-            length = int(self.headers.get("Content-Length", 0))
-            data = json.loads(self.rfile.read(length) or b"{}")
-            return data if isinstance(data, dict) else {}
-        except (ValueError, json.JSONDecodeError):
-            return {}
+    @app.get("/")
+    @app.get("/index.html")
+    def index():
+        return send_from_directory(WEB_DIR, "index.html")
 
-    def do_GET(self):
-        url = urlparse(self.path)
-        if url.path == "/api/info":
-            return self._send_json(self.advisor.info())
-        if url.path == "/api/history":
-            args = parse_qs(url.query)
-            return self._send_json({"entries": self.advisor.history(
-                args.get("town", [""])[0], args.get("flat_type", [""])[0])})
-        if url.path in ("/", "/index.html"):
-            try:
-                with open(os.path.join(WEB_DIR, "index.html"), "rb") as f:
-                    body = f.read()
-            except OSError:
-                return self._send_json({"error": "index.html not found"}, HTTPStatus.NOT_FOUND)
-            self.send_response(HTTPStatus.OK)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-            return
-        self._send_json({"error": "Not found"}, HTTPStatus.NOT_FOUND)
+    @app.get("/api/info")
+    def info():
+        return jsonify(advisor().info())
 
-    def do_POST(self):
-        path = urlparse(self.path).path
-        data = self._read_json()
-        if path == "/api/parse":
-            result = self.advisor.parse(str(data.get("query", "")))
-        elif path == "/api/search":
+    @app.get("/api/history")
+    def history():
+        return jsonify(entries=advisor().history(
+            request.args.get("town", ""), request.args.get("flat_type", "")))
+
+    @app.post("/api/parse")
+    @app.post("/api/search")
+    def search():
+        data = request.get_json(silent=True)
+        data = data if isinstance(data, dict) else {}
+        query = " ".join(str(data.get("query", "")).split())
+        if request.path == "/api/parse":
+            # Reject invalid input before loading the dataset or calling Gemini.
+            if len(query) < MIN_QUERY_LENGTH:
+                return jsonify(error=f"Please give more detail ({len(query)}/{MIN_QUERY_LENGTH} characters)."), 422
+            result = advisor().parse(query)
+        else:
             criteria = data.get("criteria")
             if not isinstance(criteria, dict):
-                return self._send_json({"error": "Missing criteria."}, HTTPStatus.BAD_REQUEST)
-            result = self.advisor.search(" ".join(str(data.get("query", "")).split()), criteria)
-        else:
-            return self._send_json({"error": "Not found"}, HTTPStatus.NOT_FOUND)
-        self._send_json(result, HTTPStatus.UNPROCESSABLE_ENTITY if "error" in result else HTTPStatus.OK)
+                return jsonify(error="Missing criteria."), 400
+            result = advisor().search(query, criteria)
+        return jsonify(result), 422 if "error" in result else 200
 
-    def do_DELETE(self):
-        url = urlparse(self.path)
-        if not url.path.startswith("/api/history/"):
-            return self._send_json({"error": "Not found"}, HTTPStatus.NOT_FOUND)
-        error = self.advisor.delete(url.path.rsplit("/", 1)[1])
+    @app.delete("/api/history/<query_id>")
+    def delete(query_id):
+        error = advisor().delete(query_id)
         if error:
-            return self._send_json({"error": error}, HTTPStatus.INTERNAL_SERVER_ERROR)
-        self._send_json({"ok": True})
+            return jsonify(error=error), 500
+        return jsonify(ok=True)
+
+    @app.errorhandler(404)
+    def not_found(error):
+        return jsonify(error="Not found"), 404
+
+    if initialize:
+        advisor()
+    return app
 
 
 def main():
-    config = AppConfig()
-    config.setup_logging()
-    advisor = Advisor(config)
-    error = advisor.start()
-    if error:
-        raise SystemExit(error)
-    Handler.advisor = advisor
-    host = os.environ.get("HOST", "127.0.0.1")
-    port = int(os.environ.get("PORT", "8000"))
-    server = ThreadingHTTPServer((host, port), Handler)
-    shown = "localhost" if host in ("0.0.0.0", "") else host
-    print(f"HDB Resale Price Advisor running at http://{shown}:{port}  (Ctrl+C to stop)")
+    """Start the web interface with the same defaults used by the Docker image."""
     try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        print()
-    finally:
-        server.server_close()
+        local_app = create_app(initialize=True)
+    except RuntimeError as error:
+        raise SystemExit(str(error)) from error
+    local_app.run(
+        host=os.environ.get("HOST", "127.0.0.1"),
+        port=int(os.environ.get("PORT", "8000")),
+        threaded=True,
+        debug=False,
+        use_reloader=False,
+    )
+
+
+app = create_app()
 
 
 if __name__ == "__main__":

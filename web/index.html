@@ -319,7 +319,7 @@ async function api(path, options) {
     const data = await res.json().catch(() => ({}));
     if (!res.ok && !data.error) data.error = `Request failed (${res.status}).`;
     return data;
-  } catch { return { error: "Could not reach the server. Is web_app.py still running?" }; }
+  } catch { return { error: "Could not reach the server. Please try again shortly." }; }
 }
 
 let toastTimer;

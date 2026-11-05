@@ -1,8 +1,10 @@
-name: Validate, test and build Docker image
+name: Validate, test, build Docker image and deploy
 
 on:
   push:
     branches: [main, staging]
+    paths-ignore:
+      - 'ci-images/**'
 
 permissions:
   contents: read
@@ -19,7 +21,7 @@ jobs:
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
       - name: Validate Python syntax
-        run: python -m compileall -q main.py web_app.py docker_entrypoint.py io_manager.py ai_manager.py data_manager.py logic_manager.py tests
+        run: python -m compileall -q app.py main.py docker_entrypoint.py io_manager.py ai_manager.py data_manager.py logic_manager.py tests
       - name: Run test script
         run: python -m tests.test_scripts
 
@@ -98,3 +100,88 @@ jobs:
           fi
           git commit -m "Update Docker image for $SOURCE_SHA [skip ci]"
           git push origin "HEAD:refs/heads/$BRANCH"
+
+  deploy-vercel:
+    needs: [validate-and-test, build-docker]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: vercel-${{ github.ref }}
+      cancel-in-progress: false
+    env:
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Deploy the source that passed CI, not the generated image commit.
+          ref: ${{ github.sha }}
+      - name: Select the Vercel project for this branch
+        env:
+          BRANCH: ${{ github.ref_name }}
+          PRODUCTION_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          STAGING_PROJECT_ID: ${{ secrets.VERCEL_STAGING_PROJECT_ID }}
+        run: |
+          case "$BRANCH" in
+            main)
+              project_id="$PRODUCTION_PROJECT_ID"
+              secret_name=VERCEL_PROJECT_ID
+              ;;
+            staging)
+              project_id="$STAGING_PROJECT_ID"
+              secret_name=VERCEL_STAGING_PROJECT_ID
+              ;;
+            *)
+              echo "::error::No Vercel project configured for branch $BRANCH."
+              exit 1
+              ;;
+          esac
+          if [ -z "$project_id" ]; then
+            echo "::error::$secret_name repository secret is required for $BRANCH deployment."
+            exit 1
+          fi
+          if [ -n "$PRODUCTION_PROJECT_ID" ] && [ "$PRODUCTION_PROJECT_ID" = "$STAGING_PROJECT_ID" ]; then
+            echo "::error::Main and staging must use different Vercel projects."
+            exit 1
+          fi
+          echo "VERCEL_PROJECT_ID=$project_id" >> "$GITHUB_ENV"
+      - name: Check deployment credentials
+        run: |
+          for name in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name repository secret is required for deployment."
+              exit 1
+            fi
+          done
+      - name: Check whether this source is still current
+        id: current
+        env:
+          BRANCH: ${{ github.ref_name }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          git fetch --depth=2 origin "refs/heads/$BRANCH"
+          latest=$(git rev-parse FETCH_HEAD)
+          current=false
+          if [ "$latest" = "$SOURCE_SHA" ]; then
+            current=true
+          elif [ "$(git rev-parse FETCH_HEAD^)" = "$SOURCE_SHA" ] && \
+               [ "$(git diff --name-only "$SOURCE_SHA" FETCH_HEAD)" = "ci-images/homewise-image.tar.gz" ]; then
+            # The Docker job's own image-only child commit is expected.
+            current=true
+          fi
+          echo "deploy=$current" >> "$GITHUB_OUTPUT"
+          if [ "$current" = false ]; then
+            echo "Newer source exists; leaving deployment to its workflow run."
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.current.outputs.deploy == 'true'
+        with:
+          node-version: '22'
+      - name: Deploy tested source to Vercel
+        if: steps.current.outputs.deploy == 'true'
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          # Each branch owns a separate project's primary URL and Production env.
+          url=$(npx --yes vercel@latest deploy --yes --prod)
+          echo "$BRANCH deployment: $url" >> "$GITHUB_STEP_SUMMARY"
