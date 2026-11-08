@@ -1,10 +1,11 @@
-"""Run all test functions in ``test_*.py`` and ``*_testscript.py`` files.
+"""Run all test functions and unittest cases in ``test_*.py`` and ``*_testscript.py`` files.
 
 Run with: ``python -m tests.test_scripts``.
 """
 
 import importlib.util
 import sys
+import unittest
 from pathlib import Path
 
 
@@ -42,6 +43,32 @@ def find_tests(module):
     return sorted(tests)
 
 
+def find_test_cases(module):
+    """Return unittest.TestCase tests defined in the module as callables."""
+    tests = []
+    for class_name, cls in vars(module).items():
+        if not (isinstance(cls, type) and issubclass(cls, unittest.TestCase)):
+            continue
+        if cls.__module__ != module.__name__:
+            continue
+        for method in unittest.defaultTestLoader.getTestCaseNames(cls):
+            tests.append((f"{class_name}.{method}", make_case_runner(cls, method)))
+
+    return tests
+
+
+def make_case_runner(cls, method):
+    """Wrap a TestCase method so setUp/tearDown run and failures raise."""
+    def run():
+        result = unittest.TestResult()
+        cls(method).run(result)
+        problems = result.errors + result.failures
+        if problems:
+            raise AssertionError(problems[0][1].strip().splitlines()[-1])
+
+    return run
+
+
 def main():
     """Discover test modules and run every test, even after a failure."""
     sys.path.insert(0, str(PROJECT_ROOT))
@@ -64,7 +91,7 @@ def main():
             print(f"ERROR {relative_path}: {type(error).__name__}: {error}")
             continue
 
-        for name, function in find_tests(module):
+        for name, function in find_tests(module) + find_test_cases(module):
             try:
                 function()
                 passed += 1

@@ -1,147 +1,152 @@
-"""Command line entry point for the AI HDB Resale Price Advisor.
-
-Search flow: io_manager -> ai_manager -> logic_manager -> io_manager
--> data_manager -> ai_manager -> logic_manager -> io_manager -> data_manager.
-This module coordinates the managers; each manager owns its input, processing
-or persistence. See IMPLEMENTATION_PLAN.md for the full application flow.
-"""
-
 import logging
 import os
+from typing import Optional
 
-import ai_manager
-import data_manager
-import io_manager
-import logic_manager
-
-
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DATA_DIR = os.environ.get("HDB_DATA_DIR", os.path.join(BASE_DIR, "data"))
-DATA_PATH = os.environ.get("HDB_DATA_PATH", os.path.join(DATA_DIR, "resale_flat_prices.csv"))
-RESULTS_PATH = os.path.join(DATA_DIR, "results.json")
-CACHE_PATH = os.path.join(DATA_DIR, "ai_cache.json")
-LOG_PATH = os.path.join(DATA_DIR, "app.log")
-RECENT_MONTHS = 12
+from ai_manager import AIManager, GeminiClient
+from data_manager import (CsvTransactionLoader, JsonCacheStore, JsonResultStore,
+                          RelaxationAnalyser, ResultStore, SearchCriteria,
+                          StatsCalculator, TransactionDataset)
+from io_manager import ConsoleIO
+from logic_manager import LogicManager
 
 
-def setup_logging():
-    """Keep log messages off the terminal, including when the log is unwritable."""
-    try:
-        os.makedirs(DATA_DIR, exist_ok=True)
-        logging.basicConfig(
-            filename=LOG_PATH,
-            level=logging.INFO,
-            format="%(asctime)s %(name)s %(levelname)s %(message)s",
+class AppConfig:
+    """Where the files live. Environment variables override the defaults (as in Part 1)."""
+
+    RECENT_MONTHS = 12
+
+    def __init__(self, base_dir: Optional[str] = None):
+        base_dir = base_dir or os.path.dirname(os.path.abspath(__file__))
+        self.data_dir = os.environ.get("HDB_DATA_DIR", os.path.join(base_dir, "data"))
+        self.data_path = os.environ.get("HDB_DATA_PATH", os.path.join(self.data_dir, "resale_flat_prices.csv"))
+        self.results_path = os.path.join(self.data_dir, "results.json")
+        self.cache_path = os.path.join(self.data_dir, "ai_cache.json")
+        self.log_path = os.path.join(self.data_dir, "app.log")
+
+    def setup_logging(self):
+        """Keep log messages off the terminal, including when the log is unwritable."""
+        try:
+            os.makedirs(self.data_dir, exist_ok=True)
+            logging.basicConfig(
+                filename=self.log_path,
+                level=logging.INFO,
+                format="%(asctime)s %(name)s %(levelname)s %(message)s",
+            )
+        except OSError:
+            logging.basicConfig(handlers=[logging.NullHandler()])
+
+
+class App:
+    """Association with the four managers: they are created outside and passed in,
+    so tests can pass a FakeClient-backed AIManager or a store in a temp folder."""
+
+    def __init__(self, config: AppConfig, io: ConsoleIO, ai: AIManager, logic: LogicManager,
+                 store: ResultStore, loader: CsvTransactionLoader):
+        self._config = config
+        self._io = io
+        self._ai = ai
+        self._logic = logic
+        self._store = store
+        self._loader = loader
+        self._calculator = StatsCalculator()
+        self._recent: Optional[TransactionDataset] = None
+        self._vocabulary: dict = {}
+        self._window: tuple[str, str] = ("", "")
+
+    @classmethod
+    def create_default(cls) -> "App":
+        """Wire up the real objects. The only place that names concrete classes."""
+        config = AppConfig()
+        return cls(
+            config=config,
+            io=ConsoleIO(),
+            ai=AIManager(GeminiClient(), JsonCacheStore(config.cache_path)),
+            logic=LogicManager(),
+            store=JsonResultStore(config.results_path),
+            loader=CsvTransactionLoader(config.data_path),
         )
-    except OSError:
-        logging.basicConfig(handlers=[logging.NullHandler()])
 
+    def _start(self) -> bool:
+        """Load data, cache and saved searches. False if the data could not be loaded."""
+        dataset, warning = self._loader.load()
+        if dataset.is_empty():
+            self._io.show_error(warning)
+            return False
+        if warning:
+            self._io.show_warning(warning)
+        self._recent = dataset.recent(self._config.RECENT_MONTHS)
+        self._window = self._recent.month_range()
+        self._vocabulary = dataset.vocabulary()
+        for message in (self._ai.load_cache(), self._store.load()):
+            if message:
+                self._io.show_warning(message)
+        return True
 
-def run_search(query: str, recent: list[dict], vocabulary: dict, cache: dict,
-               results: list[dict], window: tuple[str, str]):
-    """Run one confirmed search; return a retry or the updated saved results."""
-    # AI Manager prompts AI API to parse user query into raw_criteria
-    with io_manager.ai_progress() as on_attempt:
-        raw_criteria, error = ai_manager.parse_query(
-            query, vocabulary, cache, on_attempt=on_attempt
-        )
-    # If theres an issue, return the retry status and get user to prompt again
-    if error:
-        io_manager.show_error(
-            f"Could not understand the request right now ({error}). Please try again."
-        )
-        return "retry", results
-
-
-    # logic mangager checks if parsed AI data matches dataset entries and marks unknown values as unresolved
-    criteria, notes, problem = logic_manager.validate_criteria(raw_criteria, vocabulary)
-    for note in notes:
-        io_manager.show_warning(note)
-    if problem:
-        io_manager.show_error(
-            problem + " Please mention at least a town, flat type, storey, size, lease or price."
-        )
-        return "retry", results
-    if not io_manager.confirm_criteria(criteria):
-        return "retry", results
-
-    matches = data_manager.filter_transactions(recent, criteria)
-    stats = data_manager.compute_stats(matches)
-    relaxation = []
-    if logic_manager.needs_relaxation(stats["count"]):
-        relaxation = data_manager.relaxation_report(
-            recent, criteria, logic_manager.active_criteria(criteria)
-        )
-
-    with io_manager.ai_progress() as on_attempt:
-        analysis, ai_error = ai_manager.analyse_results(
-            criteria, stats, relaxation, cache, on_attempt=on_attempt
-        )
-    if ai_error:
-        io_manager.show_warning(
-            f"AI analysis unavailable ({ai_error}). Showing the search figures only."
-        )
-    result = logic_manager.assess_result(criteria, stats, relaxation, analysis)
-    
-    # Store results with data manager
-    entry = {
-        "query_id": data_manager.make_query_id(query),
-        "query": query,
-        "criteria": criteria,
-        "result": result,
-    }
-    results = data_manager.upsert_result(results, entry)
-    for message in (
-        data_manager.save_results(RESULTS_PATH, results),
-        data_manager.save_cache(CACHE_PATH, cache),
-    ):
-        if message:
-            io_manager.show_warning(message)
-
-    # Display final results to user
-    io_manager.show_result(result, window)
-
-
-    return "done", results
-
-
-def main():
-    """Load search data, then handle new searches, saved searches and quitting."""
-    setup_logging()
-    records, warning = data_manager.load_transactions(DATA_PATH)
-    if not records:
-        io_manager.show_error(warning)
-        return
-    if warning:
-        io_manager.show_warning(warning)
-
-    recent = data_manager.recent_records(records, RECENT_MONTHS)
-    window = data_manager.month_range(recent)
-    vocabulary = data_manager.get_vocabulary(records)
-    cache, cache_warning = data_manager.load_cache(CACHE_PATH)
-    results, results_warning = data_manager.load_results(RESULTS_PATH)
-    for message in (cache_warning, results_warning):
-        if message:
-            io_manager.show_warning(message)
-
-    io_manager.show_welcome(window, len(recent))
-    while True:
-        choice = io_manager.get_menu_choice()
-        if choice == "3":
-            io_manager.show_message("Goodbye.")
+    def run(self):
+        """Load search data, then handle new searches, saved searches and quitting."""
+        self._config.setup_logging()
+        if not self._start():
             return
-        if choice == "2":
-            wanted = io_manager.prompt_past_filter()
-            io_manager.show_past_results(data_manager.query_results(results, **wanted))
-            continue
+        self._io.show_welcome(self._window, len(self._recent))
+        while True:
+            choice = self._io.get_menu_choice()
+            if choice == "3":
+                self._io.show_message("Goodbye.")
+                return
+            if choice == "2":
+                wanted = self._io.prompt_past_filter()
+                self._io.show_past_results(self._store.find(**wanted))
+                continue
+            status = "retry"
+            while status == "retry":
+                query = self._io.prompt_query()
+                if query is None:
+                    break
+                status = self.run_search(query)
 
-        status = "retry"
-        while status == "retry":
-            query = io_manager.prompt_query()
-            if query is None:
-                break
-            status, results = run_search(query, recent, vocabulary, cache, results, window)
+    def run_search(self, query: str) -> str:
+        """Run one confirmed search; returns 'retry' or 'done'."""
+        with self._io.ai_progress() as on_attempt:
+            raw_criteria, error = self._ai.parse_query(query, self._vocabulary, on_attempt=on_attempt)
+        if error:
+            self._io.show_error(f"Could not understand the request right now ({error}). Please try again.")
+            return "retry"
+
+        criteria, notes, problem = self._logic.validate_criteria(raw_criteria, self._vocabulary)
+        for note in notes:
+            self._io.show_warning(note)
+        if problem:
+            self._io.show_error(problem + " Please mention at least a town, flat type, storey, size, lease or price.")
+            return "retry"
+        if not self._io.confirm_criteria(criteria):
+            return "retry"
+
+        search = SearchCriteria(criteria)
+        stats = self._calculator.compute(self._recent.filter(search)).to_dict()
+        relaxation = []
+        if self._logic.needs_relaxation(stats["count"]):
+            relaxation = RelaxationAnalyser(self._recent, self._calculator).report(
+                search, self._logic.active_criteria(criteria))
+
+        with self._io.ai_progress() as on_attempt:
+            analysis, ai_error = self._ai.analyse_results(criteria, stats, relaxation, on_attempt=on_attempt)
+        if ai_error:
+            self._io.show_warning(f"AI analysis unavailable ({ai_error}). Showing the search figures only.")
+        result = self._logic.assess_result(criteria, stats, relaxation, analysis)
+
+        entry = {
+            "query_id": ResultStore.make_query_id(query),
+            "query": query,
+            "criteria": criteria,
+            "result": result,
+        }
+        for message in (self._store.save(entry), self._ai.save_cache()):
+            if message:
+                self._io.show_warning(message)
+
+        self._io.show_result(result, self._window)
+        return "done"
 
 
 if __name__ == "__main__":
-    main()
+    App.create_default().run()
