@@ -12,7 +12,7 @@ Part 2 (OOP) version. Classes:
         AnalysisStep    - steps 3-4: statistics -> binding constraint and explanation
     AIManager           - what main.py calls; owns the steps and the cache
 """
-
+from urllib.parse import urlencode
 import hashlib
 import json
 import logging
@@ -45,7 +45,9 @@ class AIClient(ABC):
     @abstractmethod
     def generate(self, prompt: str) -> tuple[Optional[str], Optional[str]]:
         """Send one prompt. Returns (text, error); never raises."""
-
+    def search_listing(self, prompt: str) -> tuple[Optional[str], Optional[str]]:
+        """Find one real web page for the prompt. Returns (url, error). Default: not supported."""
+        return None, "listing search is not supported by this client"
 
 class GeminiClient(AIClient):
     """The Google Gemini API (same settings as Part 1's call_gemini)."""
@@ -90,6 +92,39 @@ class GeminiClient(AIClient):
         if not text:
             return None, "Gemini returned an empty response."
         return text, None
+
+    def search_listing(self, prompt: str) -> tuple[Optional[str], Optional[str]]:
+        """Ask Gemini with Google Search on; return the real address of one flat's listing page."""
+        api_key = self._api_key.strip()
+        if not api_key:
+            return None, "GEMINI_API_KEY is not set."
+        try:
+            import urllib.request
+            from google import genai
+            from google.genai import types
+            client = genai.Client(api_key=api_key)
+            response = client.models.generate_content(
+                model="gemini-2.5-flash",        # Gemini 2 has free search grounding,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    tools=[types.Tool(google_search=types.GoogleSearch())],
+                    temperature=0,
+                ),
+            )
+            meta = response.candidates[0].grounding_metadata if response.candidates else None
+            for chunk in (meta.grounding_chunks or []) if meta else []:
+                if not (chunk.web and chunk.web.uri):
+                    continue
+                try:
+                    with urllib.request.urlopen(chunk.web.uri, timeout=10) as page:
+                        real_url = page.geturl()       # the address after the redirect
+                except Exception:
+                    continue
+                if "propertyguru.com.sg/listing/" in real_url or "99.co/singapore/sale/property/" in real_url:
+                    return real_url, None
+        except Exception as error:
+            return None, f"Listing search error: {error}"
+        return None, "no listing found"
 
 
 class FakeClient(AIClient):
@@ -272,7 +307,17 @@ class AnalysisStep(AIStep):
     def name(self) -> str:
         return "analysis"
 
-    def build_prompt(self, criteria: dict, stats: dict, relaxation: list[dict]) -> str:
+    def build_prompt(self, criteria: dict, stats: dict, relaxation: list[dict],
+                     comparables: Optional[list[dict]] = None) -> str:
+        comparables_line = (
+            f"Most recent matching sales (newest first): {json.dumps(comparables, sort_keys=True)}\n"
+            if comparables else ""
+        )
+        comparables_rule = (
+            "- Use one pro or con to say whether the recent sales sit above or below the median, "
+            "quoting one sale's month and price.\n"
+            if comparables else ""
+        )
         return (
             "A buyer's HDB resale search was run over completed transactions from the last 12 months. "
             "All figures below were computed by the program. Use ONLY these figures.\n"
@@ -280,6 +325,7 @@ class AnalysisStep(AIStep):
             f"Search statistics: {json.dumps(stats, sort_keys=True)}\n"
             f"If each criterion alone were dropped (empty list means not needed): "
             f"{json.dumps(relaxation, sort_keys=True)}\n"
+            f"{comparables_line}"
             "Return ONLY a JSON object with exactly these keys:\n"
             '{"binding_constraint": {"criterion": str, "explanation": str}, "profile_summary": str, '
             '"pros": [{"point": str, "figure": str}], "cons": [{"point": str, "figure": str}], '
@@ -288,6 +334,7 @@ class AnalysisStep(AIStep):
             "most limits the results, or 'none' if there are plenty of matches. Weigh which requirements the buyer "
             "marked firm. If the search has few or no matches, use the relaxation figures to say what relaxing it yields.\n"
             "- Every pro and con needs a 'figure' that quotes a value from the data above.\n"
+            f"{comparables_rule}"
             "- confidence is 0 to 1: how far this result can be relied upon.\n"
             "- reasoning is one short paragraph. This is not a purchase recommendation."
         )
@@ -332,6 +379,7 @@ class AIManager:
         self._cache: dict = {}
         self._parse = ParseStep(client, self._cache, sleep)
         self._analysis = AnalysisStep(client, self._cache, sleep)
+        self._client = client
 
     def load_cache(self) -> str:
         """Read the saved cache from disk. Returns a warning ('' if fine)."""
@@ -349,7 +397,31 @@ class AIManager:
                     ) -> tuple[Optional[dict], Optional[str]]:
         return self._parse.run(query, vocabulary, on_attempt=on_attempt)
 
-    def analyse_results(self, criteria: dict, stats: dict, relaxation: list[dict],
-                        on_attempt: Optional[Callable[[int], None]] = None
-                        ) -> tuple[Optional[dict], Optional[str]]:
-        return self._analysis.run(criteria, stats, relaxation, on_attempt=on_attempt)
+    def analyse_results(self, criteria: dict, stats: dict, relaxation: list[dict],comparables: Optional[list[dict]] = None,on_attempt: Optional[Callable[[int], None]] = None) -> tuple[Optional[dict], Optional[str]]:
+        return self._analysis.run(criteria, stats, relaxation, comparables, on_attempt=on_attempt)
+   
+    @staticmethod
+    def fallback_listing_url(sale: dict) -> str:
+        """Free fallback: PropertyGuru search results for HDB flats on the same street and flat type."""
+        words = f"{sale.get('street_name', '')} {sale.get('flat_type', '')}".strip()
+        query = urlencode({"market": "residential", "listing_type": "sale",
+                           "property_type": "H", "freetext": words or sale.get("town", "")})
+        return f"https://www.propertyguru.com.sg/property-for-sale?{query}"    
+    
+    def find_listings(self, comparables: list[dict], count: int = 3) -> list[Optional[str]]:
+        """Return up to `count` listing URLs (or None) similar to the newest comparable sales."""
+        listings = []
+        for sale in comparables[:count]:
+            prompt = (
+                f"Find one HDB resale flat currently for sale in Singapore on PropertyGuru or 99.co "
+                f"similar to: {sale.get('flat_type', '')} in {sale.get('town', '')}, "
+                f"near block {sale.get('block', '')} {sale.get('street_name', '')}, "
+                f"about {sale.get('floor_area_sqm', '')} sqm. Return the direct listing page."
+            )
+            url, error = self._client.search_listing(prompt)
+            if error:
+                print("LISTING ERROR:", error)      # temporary, to debug; remove later
+            listings.append(url or self.fallback_listing_url(sale))
+        while len(listings) < count:
+            listings.append(None)
+        return listings

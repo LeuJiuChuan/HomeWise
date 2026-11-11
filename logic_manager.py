@@ -376,6 +376,7 @@ class LogicManager:
 
         hide_ai = ai_failed or replace_assessment
         return {
+         
             "label": label,
             "flags": flags,
             "caveats": caveats,
@@ -390,5 +391,7 @@ class LogicManager:
             "shortfall": shortfall,
             "pros": [] if hide_ai else analysis["pros"],
             "cons": [] if hide_ai else analysis["cons"],
+            "recommendations": [] if hide_ai else analysis.get("recommendations", []),
             "reasoning": "" if hide_ai else analysis["reasoning"],
+        
         }
