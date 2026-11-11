@@ -21,7 +21,7 @@ jobs:
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
       - name: Validate Python syntax
-        run: python -m compileall -q app.py main.py docker_entrypoint.py io_manager.py ai_manager.py data_manager.py logic_manager.py tests
+        run: python -m compileall -q app.py main.py docker_entrypoint.py io_manager.py ai_manager.py data_manager.py logic_manager tests
       - name: Run test script
         run: python -m tests.test_scripts
 

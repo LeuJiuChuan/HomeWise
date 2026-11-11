@@ -12,7 +12,8 @@ WORKDIR /app
 COPY requirements.txt ./
 RUN python -m pip install --no-cache-dir -r requirements.txt
 
-COPY main.py app.py io_manager.py ai_manager.py data_manager.py logic_manager.py ./
+COPY main.py app.py io_manager.py ai_manager.py data_manager.py ./
+COPY logic_manager ./logic_manager
 COPY web ./web
 COPY docker_entrypoint.py ./
 COPY data/resale_flat_prices.csv ./data/resale_flat_prices.csv
