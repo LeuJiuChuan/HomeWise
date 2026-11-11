@@ -39,3 +39,9 @@ class TransactionDataset:
     def filter(self, criteria: SearchCriteria, skip: Optional[str] = None) -> list[Transaction]:
         """Return the transactions that satisfy the criteria (optionally ignoring one)."""
         return [t for t in self._transactions if criteria.matches(t, skip)]
+
+    @staticmethod
+    def newest(matches: list[Transaction], count: int = 5) -> list[dict]:
+        """The `count` most recent sales, newest first, as plain dicts for display and the AI."""
+        newest_first = sorted(matches, key=lambda sale: sale.month, reverse=True)
+        return [sale.to_summary() for sale in newest_first[:count]]
