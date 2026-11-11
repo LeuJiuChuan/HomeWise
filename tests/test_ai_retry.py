@@ -10,7 +10,8 @@ from unittest.mock import MagicMock, Mock, call, patch
 import ai_manager
 from ai_manager import AIManager, FakeClient, GeminiClient
 from logic_manager import LogicManager
-from main import App, AppConfig
+from cli_app import CliApp
+from config import AppConfig
 
 
 QUERY = "I want a 4 room flat in Punggol around 550k with a long lease"
@@ -114,15 +115,15 @@ def test_missing_api_key_is_reported_not_raised():
 
 
 def test_failed_parse_requests_another_user_query():
-    """After three failures, App.run_search returns the CLI's retry status."""
+    """After three failures, CliApp.run_search returns the CLI's retry status."""
     console = MagicMock()               # stands in for ConsoleIO; ai_progress works as a with-block
     with (
         patch.object(GeminiClient, "generate", return_value=("Bad JSON", None)) as gemini,
         patch.object(ai_manager.logger, "warning"),
     ):
         ai, _ = make_ai(GeminiClient(api_key="test-key"))
-        app = App(AppConfig(), console, ai, LogicManager(), store=MagicMock(), loader=MagicMock())
-        app._vocabulary = VOCABULARY     # normally set by App._start() from the CSV
+        app = CliApp(AppConfig(), console, ai=ai, logic=LogicManager(), store=MagicMock(), loader=MagicMock())
+        app._vocabulary = VOCABULARY     # normally set by app.start() from the CSV
         status = app.run_search(QUERY)
 
     assert gemini.call_count == 3

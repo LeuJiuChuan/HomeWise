@@ -11,7 +11,7 @@ Use Python 3.14 (the same version used in CI and Docker):
 
 ```sh
 python -m pip install -r requirements.txt
-python main.py
+python main.py cli
 ```
 
 On Windows, you can replace `python` with `py`. Set `GEMINI_API_KEY` in your
@@ -34,24 +34,24 @@ lines instead of animation.
 
 ## Web interface
 
-`app.py` serves a browser version of the same app through Flask (same managers,
+`web_app.py` serves a browser version of the same app through Flask (same managers,
 saved results and AI cache). Install `requirements.txt`, then run:
 
 ```sh
-python app.py        # then open http://127.0.0.1:8000
+python main.py web    # then open http://127.0.0.1:8000
 ```
 
 `PORT` and `HOST` override the address. It offers new searches (with a confirm
 step), past-search filtering, re-running and deleting saved searches.
 
-Docker starts this same entry point, while Vercel imports its WSGI `app`
+Docker runs `main.py web`, while Vercel imports its WSGI `app` through `index.py`
 without starting a local server. Local and Docker runs retain JSON history
 and cache in `HDB_DATA_DIR`; Vercel uses temporary instance storage.
 
 ## Validate and test locally
 
 ```sh
-python -m compileall -q app.py main.py docker_entrypoint.py io_manager.py ai_manager.py data_manager.py logic_manager.py tests
+python -m compileall -q main.py app.py cli_app.py web_app.py index.py config.py docker_entrypoint.py io_manager.py ai_manager.py data_manager.py logic_manager.py tests
 python -m tests.test_scripts
 ```
 
@@ -81,7 +81,7 @@ docker run --rm -p 8000:8000 -v homewise-data:/app/data homewise:latest
 ```
 
 Then open http://localhost:8000. For the CLI instead, run
-`docker run --rm -it -v homewise-data:/app/data homewise:latest python main.py`.
+`docker run --rm -it -v homewise-data:/app/data homewise:latest python main.py cli`.
 
 Docker initializes a new named volume with the image's bundled CSV. Existing
 volumes retain their own dataset and saved files.

@@ -53,3 +53,10 @@
 2026-11-04 18:41:01,447 ai_manager WARNING AI attempt 2/3 failed: GEMINI_API_KEY is not set.
 2026-11-04 18:41:07,449 ai_manager WARNING AI attempt 3/3 failed: GEMINI_API_KEY is not set.
 2026-11-04 18:41:07,452 web_app INFO 127.0.0.1 "POST /api/parse HTTP/1.1" 422 -
+2026-11-11 19:50:33,326 werkzeug INFO [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on http://127.0.0.1:8000
+2026-11-11 19:50:33,326 werkzeug INFO [33mPress CTRL+C to quit[0m
+2026-11-11 19:50:44,939 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 19:50:44] "GET / HTTP/1.1" 200 -
+2026-11-11 19:50:45,064 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 19:50:45] "GET /api/info HTTP/1.1" 200 -
+2026-11-11 19:50:45,119 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 19:50:45] "GET /api/history?town=&flat_type= HTTP/1.1" 200 -
+2026-11-11 19:50:45,121 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 19:50:45] "[33mGET /favicon.ico HTTP/1.1[0m" 404 -
