@@ -122,17 +122,24 @@ class App:
             return "retry"
 
         search = SearchCriteria(criteria)
-        stats = self._calculator.compute(self._recent.filter(search)).to_dict()
+        matches = self._recent.filter(search)
+        stats = self._calculator.compute(matches).to_dict()
+        comparables = TransactionDataset.newest(matches, 5)
         relaxation = []
         if self._logic.needs_relaxation(stats["count"]):
             relaxation = RelaxationAnalyser(self._recent, self._calculator).report(
                 search, self._logic.active_criteria(criteria))
 
         with self._io.ai_progress() as on_attempt:
-            analysis, ai_error = self._ai.analyse_results(criteria, stats, relaxation, on_attempt=on_attempt)
+            analysis, ai_error = self._ai.analyse_results(criteria, stats, relaxation, comparables=comparables, on_attempt=on_attempt)
         if ai_error:
             self._io.show_warning(f"AI analysis unavailable ({ai_error}). Showing the search figures only.")
         result = self._logic.assess_result(criteria, stats, relaxation, analysis)
+        result["comparables"] = comparables
+        
+        with self._io.ai_progress() as on_attempt:
+            on_attempt(1)
+            result["listings"] = self._ai.find_listings(comparables, 3)
 
         entry = {
             "query_id": ResultStore.make_query_id(query),

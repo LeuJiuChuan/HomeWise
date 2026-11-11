@@ -78,7 +78,7 @@ class LogicManager:
 
         enough = count >= THIN_EVIDENCE_COUNT                        # rule 3: suppress thin evidence
         hide_ai = ai_failed or label == self.LABEL_LOW_CONFIDENCE    # rule 5 replaces the assessment
-        pros, cons, reasoning = self._ai_text(analysis, hide_ai)
+        pros, cons, recommendations, reasoning = self._ai_text(analysis, hide_ai)
 
         return {
             "label": label,
@@ -95,6 +95,7 @@ class LogicManager:
             "shortfall": self._shortfall(label, relaxed, criteria),
             "pros": pros,
             "cons": cons,
+            "recommendations": recommendations,
             "reasoning": reasoning,
         }
 
@@ -163,8 +164,10 @@ class LogicManager:
         }
 
     @staticmethod
-    def _ai_text(analysis: Optional[dict], hide_ai: bool) -> tuple[list, list, str]:
-        """(pros, cons, reasoning) from the AI, or empty when the assessment is hidden."""
+    def _ai_text(analysis: Optional[dict], hide_ai: bool) -> tuple[list, list, list, str]:
+        """(pros, cons, recommendations, reasoning) from the AI, or empty when the assessment is hidden.
+        Recommendations are optional in the AI reply, so a missing key gives an empty list."""
         if hide_ai:
-            return [], [], ""
-        return analysis["pros"], analysis["cons"], analysis["reasoning"]
+            return [], [], [], ""
+        return (analysis["pros"], analysis["cons"],
+                analysis.get("recommendations", []), analysis["reasoning"])

@@ -162,6 +162,13 @@
   table { width: 100%; border-collapse: collapse; font-size: .9rem; }
   th, td { text-align: left; padding: 7px 4px; border-bottom: 1px solid var(--line); }
   th { color: var(--muted); font-size: .76rem; } td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .listings { list-style: none; margin: 0; padding: 0; counter-reset: l; }
+  .listings li { counter-increment: l; display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .listings li:last-child { border-bottom: 0; }
+  .listings li::before { content: counter(l); width: 24px; height: 24px; flex: none; border-radius: 50%; display: grid; place-items: center;
+    background: var(--accent-soft); color: var(--accent); font-size: .78rem; font-weight: 700; }
+  .listings a { color: var(--accent); font-weight: 600; text-decoration: none; }
+  .listings a:hover { text-decoration: underline; }
   .msg-actions { display: flex; gap: 4px; margin-top: 4px; }
   .msg-actions .icon-btn { width: 30px; height: 30px; font-size: 14px; color: var(--muted); }
   .msg-actions .icon-btn.on { color: var(--accent); background: var(--accent-soft); }
@@ -646,6 +653,20 @@ function renderResult(entry) {
     const list = (items, c) => `<ul class="pc ${c}">` + items.map((i) => `<li>${esc(i.point)}<span class="fig">${esc(i.figure)}</span></li>`).join("") + `</ul>`;
     html += `<div class="card cols"><div><h3>Pros</h3>${r.pros.length ? list(r.pros, "pros") : '<span class="muted">None noted.</span>'}</div>
       <div><h3>Trade-offs</h3>${r.cons.length ? list(r.cons, "cons") : '<span class="muted">None noted.</span>'}</div></div>`;
+  }
+  const comps = r.comparables || [];
+  if (comps.length)
+    html += `<div class="card"><h3>Recent comparable sales</h3><table><thead><tr><th>Month</th><th>Address</th><th>Storey</th><th class="n">Area</th><th>Lease left</th><th class="n">Price</th></tr></thead><tbody>` +
+      comps.map((c) => `<tr><td>${esc(c.month)}</td><td>Blk ${esc(c.block)} ${esc(c.street_name)}</td><td>${esc(c.storey_range)}</td><td class="n">${num(c.floor_area_sqm)} sqm</td><td>${esc(c.remaining_lease)}</td><td class="n">${money(c.resale_price)}</td></tr>`).join("") +
+      `</tbody></table></div>`;
+  const links = r.listings || [];
+  if (links.length) {
+    const site = (u) => u.includes("propertyguru") ? "PropertyGuru" : u.includes("99.co") ? "99.co" : "Listing";
+    html += `<div class="card"><h3>Similar flats currently for sale</h3><ol class="listings">` +
+      links.map((u, i) => typeof u === "string" && /^https:\/\//i.test(u)
+        ? `<li><a href="${esc(u)}" target="_blank" rel="noopener noreferrer">View similar flat ${i + 1} on ${site(u)} ↗</a></li>`
+        : `<li><span class="muted">No similar listing found</span></li>`).join("") +
+      `</ol><p class="legend">Found by web search, near your most recent comparable sales. Check details on the listing site.</p></div>`;
   }
   if (r.reasoning) html += `<div class="card"><h3>Reasoning</h3><p style="margin:0">${esc(r.reasoning)}</p></div>`;
   html += [...r.flags, ...r.caveats].map((n) => `<div class="note warn"><strong>Note:</strong> ${esc(n)}</div>`).join("");
