@@ -14,7 +14,7 @@ from flask import Flask, jsonify, request, send_from_directory
 from ai_manager import AIManager, GeminiClient
 from data_manager import (CsvTransactionLoader, JsonCacheStore, JsonResultStore,
                           RelaxationAnalyser, ResultStore, SearchCriteria,
-                          StatsCalculator)
+                          StatsCalculator, TransactionDataset)
 from io_manager import ConsoleIO, Formatter
 from logic_manager import LogicManager
 from main import AppConfig
@@ -88,21 +88,27 @@ class Advisor:
         if problem:
             return {"error": problem}
         search = SearchCriteria(criteria)
-        stats = self.calculator.compute(self.recent.filter(search)).to_dict()
+        matches = self.recent.filter(search)
+        stats = self.calculator.compute(matches).to_dict()
+        comparables = TransactionDataset.newest(matches, 5)
         relaxation = []
         if self.logic.needs_relaxation(stats["count"]):
             relaxation = RelaxationAnalyser(self.recent, self.calculator).report(
                 search, self.logic.active_criteria(criteria))
+        listings = self.ai.find_listings(comparables, 3)
         with self.lock:
-            analysis, ai_error = self.ai.analyse_results(criteria, stats, relaxation)
+            analysis, ai_error = self.ai.analyse_results(criteria, stats, relaxation,
+                                                         comparables=comparables)
             result = self.logic.assess_result(criteria, stats, relaxation, analysis)
+            result["comparables"] = comparables
+            result["listings"] = listings
             entry = {"query_id": ResultStore.make_query_id(query), "query": query,
                      "criteria": criteria, "result": result}
             warnings = [m for m in (self.store.save(entry), self.ai.save_cache()) if m]
         if ai_error:
             warnings.insert(0, f"AI analysis unavailable ({ai_error}). Showing the search figures only.")
         return {"entry": self.present(entry), "warnings": warnings}
-
+    
     def history(self, town: str, flat_type: str) -> list[dict]:
         with self.lock:
             entries = self.store.find(town=town.strip(), flat_type=flat_type.strip())
@@ -229,3 +235,4 @@ app = create_app()
 
 if __name__ == "__main__":
     main()
+ 

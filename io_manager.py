@@ -13,6 +13,7 @@ import contextlib
 import sys
 import threading
 from typing import Callable, Optional
+from unittest import result
 
 
 class ProgressIndicator:
@@ -255,7 +256,19 @@ class ConsoleIO:
                   f"{money(sale['resale_price'])} ({sale['month']})")
             if profile["summary"]:
                 print(profile["summary"])
-
+            comparables = result.get("comparables") or []           # NEW
+            if comparables:                                          # NEW
+                print("\nRecent comparable sales (newest first):")   # NEW
+                for sale in comparables:                             # NEW
+                    print(f"  - {sale['month']}: Blk {sale['block']} {sale['street_name']}, "
+                          f"{sale['storey_range']}, {sale['floor_area_sqm']:g} sqm, "
+                          f"{sale['remaining_lease']}, {money(sale['resale_price'])}")   # NEW
+            listings = result.get("listings") or []
+            if listings:
+                print("\nSimilar flats currently for sale:")
+                for number, url in enumerate(listings, start=1):
+                    print(f"  {number}. {url or 'No similar listing found'}")
+                    
         binding = result["binding_constraint"]
         if binding:
             print(f"\nLimiting requirement: {binding['criterion']}")
