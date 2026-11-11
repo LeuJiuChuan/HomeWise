@@ -11,7 +11,8 @@ from typing import Callable, Optional
 from ai_manager import AIManager, GeminiClient
 from config import AppConfig
 from data_manager import (CsvTransactionLoader, JsonCacheStore, JsonResultStore,
-                          RelaxationAnalyser, ResultStore, SearchCriteria, StatsCalculator)
+                          RelaxationAnalyser, ResultStore, SearchCriteria, StatsCalculator,
+                          TransactionDataset)
 from io_manager import ConsoleIO, Formatter
 from logic_manager import LogicManager
 
@@ -86,15 +87,20 @@ class App(ABC):
         if problem:
             return {"error": problem}
         search = SearchCriteria(criteria)
-        stats = self.calculator.compute(self._recent.filter(search)).to_dict()
+        matches = self._recent.filter(search)
+        stats = self.calculator.compute(matches).to_dict()
+        comparables = TransactionDataset.newest(matches, 5)
         relaxation = []
         if self.logic.needs_relaxation(stats["count"]):
             relaxation = RelaxationAnalyser(self._recent, self.calculator).report(
                 search, self.logic.active_criteria(criteria))
+        listings = self.ai.find_listings(comparables, 3)
         with self._lock:
             analysis, ai_error = self.ai.analyse_results(
-                criteria, stats, relaxation, on_attempt=on_attempt)
+                criteria, stats, relaxation, comparables=comparables, on_attempt=on_attempt)
             result = self.logic.assess_result(criteria, stats, relaxation, analysis)
+            result["comparables"] = comparables
+            result["listings"] = listings
             entry = {"query_id": ResultStore.make_query_id(query), "query": query,
                      "criteria": criteria, "result": result}
             warnings = [message for message in
