@@ -127,6 +127,13 @@ must permit the bot to push. GitHub blocks files larger than 100 MiB; if the
 compressed image reaches that limit, publication fails and the downloadable
 artifact remains available. Running the container locally is a manual step.
 
+## Live URLs
+
+| Environment | Branch | URL |
+| --- | --- | --- |
+| Production (`homewise`) | `main` | <https://homewise-zeta.vercel.app> |
+| Staging (`homewise-staging`) | `staging` | <https://homewise-staging.vercel.app> |
+
 ## Automatic Vercel deployment (Hobby)
 
 The Docker build, smoke tests, downloadable artifact and image commit remain
