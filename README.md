@@ -51,7 +51,7 @@ and cache in `HDB_DATA_DIR`; Vercel uses temporary instance storage.
 ## Validate and test locally
 
 ```sh
-python -m compileall -q app.py main.py docker_entrypoint.py io_manager.py ai_manager.py data_manager.py logic_manager.py tests
+python -m compileall -q app.py main.py docker_entrypoint.py io_manager.py ai_manager.py data_manager.py logic_manager tests
 python -m tests.test_scripts
 ```
 
