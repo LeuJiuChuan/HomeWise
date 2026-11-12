@@ -29,6 +29,7 @@ class CliApp(App):
             return
         info = self.info()
         self._io.show_welcome(tuple(info["window"]), info["record_count"])
+        self._io.show_message(f"Saving searches to: {info['storage']}")
         while True:
             choice = self._io.get_menu_choice()
             if choice == "3":

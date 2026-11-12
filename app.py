@@ -10,9 +10,8 @@ from typing import Callable, Optional
 
 from ai_manager import AIManager, GeminiClient
 from config import AppConfig
-from data_manager import (CsvTransactionLoader, JsonCacheStore, JsonResultStore,
-                          RelaxationAnalyser, ResultStore, SearchCriteria, StatsCalculator,
-                          TransactionDataset)
+from data_manager import (CsvTransactionLoader, RelaxationAnalyser, ResultStore,
+                          SearchCriteria, StatsCalculator, StoreFactory, TransactionDataset)
 from io_manager import ConsoleIO, Formatter
 from logic_manager import LogicManager
 
@@ -25,9 +24,13 @@ class App(ABC):
                  logic: Optional[LogicManager] = None, store: Optional[ResultStore] = None,
                  loader: Optional[CsvTransactionLoader] = None):
         self._config = config or AppConfig()
-        self.ai = ai or AIManager(GeminiClient(), JsonCacheStore(self._config.cache_path))
+        default_store, default_cache = None, None
+        if ai is None or store is None:
+            default_store, default_cache = StoreFactory.create(
+                self._config.results_path, self._config.cache_path)
+        self.ai = ai or AIManager(GeminiClient(), default_cache)
         self.logic = logic or LogicManager()
-        self.store = store or JsonResultStore(self._config.results_path)
+        self.store = store or default_store
         self.loader = loader or CsvTransactionLoader(self._config.data_path)
         self.calculator = StatsCalculator()
         self._lock = threading.Lock()
@@ -54,6 +57,13 @@ class App(ABC):
                 self.warnings.append(message)
         return None
 
+    def storage_label(self) -> str:
+        """Where saved searches are kept, e.g. 'Supabase database' or 'JSON files'."""
+        store = type(self.store).__name__
+        if store == "PostgresResultStore":
+            return "Supabase database"
+        return "JSON files (database not in use)"
+
     def info(self) -> dict:
         return {
             "window": list(self._window),
@@ -63,6 +73,7 @@ class App(ABC):
             "min_query_length": ConsoleIO.MIN_QUERY_LENGTH,
             "disclaimer": ConsoleIO.DISCLAIMER,
             "warnings": self.warnings,
+            "storage": self.storage_label(),
         }
 
     def parse(self, query: str, on_attempt: Optional[Callable[[int], None]] = None) -> dict:

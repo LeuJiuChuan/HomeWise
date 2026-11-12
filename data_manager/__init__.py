@@ -35,6 +35,11 @@ from data_manager.storage import (
     ResultStore,
     JsonResultStore,
     JsonCacheStore,
+    PostgresConnection,
+    PostgresResultStore,
+    PostgresCacheStore,
+    FallbackJsonResultStore,
+    StoreFactory,
 )
 
 __all__ = [
@@ -59,4 +64,9 @@ __all__ = [
     "ResultStore",
     "JsonResultStore",
     "JsonCacheStore",
+    "PostgresConnection",
+    "PostgresResultStore",
+    "PostgresCacheStore",
+    "FallbackJsonResultStore",
+    "StoreFactory",
 ]
