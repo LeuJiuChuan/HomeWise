@@ -215,7 +215,7 @@
 </head>
 <body>
 
-<!-- LOGIN: real accounts, checked by the server and stored in data/users.json -->
+<!-- LOGIN: real accounts, checked by the server and stored in the Supabase database -->
 <div id="login" hidden>
   <form class="login-card" id="login-form">
     <div class="logo grad" aria-hidden="true">⌂</div>
@@ -506,6 +506,11 @@ async function loadHistory() {
   }
   const q = new URLSearchParams({ town: $("f-town").value, flat_type: $("f-type").value });
   const data = await api("/api/history?" + q);
+  if (data.error) {  // e.g. the database is unavailable: say so instead of "No saved searches yet."
+    entries = [];
+    $("history").innerHTML = `<div class="side-empty" role="alert">${esc(data.error)}</div>`;
+    return;
+  }
   entries = data.entries || [];
   renderHistory();
 }
@@ -652,7 +657,9 @@ thread.addEventListener("click", async (e) => {
     if (data.error) { addBot(`<div class="note error">${esc(data.error)}</div>`); return; }
     activeId = data.entry.query_id;
     addBot((data.warnings || []).map((w) => `<div class="note warn">${esc(w)}</div>`).join("") +
+      (data.save_error ? `<div class="note error" role="alert">${esc(data.save_error)}</div>` : "") +
       `<p>Here's what the recent sales say:</p>` + renderResult(data.entry) + messageActions(data.entry));
+    if (data.save_error) toast("Search not saved: could not connect to the database.");
     loadHistory();
   }
 });

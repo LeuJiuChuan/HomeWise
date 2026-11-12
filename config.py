@@ -4,7 +4,8 @@ from typing import Optional
 
 
 class AppConfig:
-    """Where the files live. Environment variables override the defaults (as in Part 1)."""
+    """Where the CSV and the log live. Environment variables override the defaults (as in Part 1).
+    Past searches, accounts and the AI cache are kept in Supabase (DATABASE_URL)."""
 
     RECENT_MONTHS = 12
 
@@ -12,9 +13,6 @@ class AppConfig:
         base_dir = base_dir or os.path.dirname(os.path.abspath(__file__))
         self.data_dir = os.environ.get("HDB_DATA_DIR", os.path.join(base_dir, "data"))
         self.data_path = os.environ.get("HDB_DATA_PATH", os.path.join(self.data_dir, "resale_flat_prices.csv"))
-        self.results_path = os.path.join(self.data_dir, "results.json")
-        self.cache_path = os.path.join(self.data_dir, "ai_cache.json")
-        self.users_path = os.path.join(self.data_dir, "users.json")
         self.log_path = os.path.join(self.data_dir, "app.log")
 
     def setup_logging(self):

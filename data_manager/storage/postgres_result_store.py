@@ -1,15 +1,16 @@
 import json
 from typing import Optional
 
-from data_manager.storage.postgres_connection import PostgresConnection
+from data_manager.storage.postgres_connection import PostgresTable, describe
 from data_manager.storage.result_store import ResultStore
+from data_manager.storage.storage_error import StorageError
 
 
-class PostgresResultStore(ResultStore):
-    """Saved searches kept in a PostgreSQL table (a second ResultStore, next to JsonResultStore).
+class PostgresResultStore(PostgresTable, ResultStore):
+    """Past searches kept in the Supabase `past_searches` table.
 
-    The app only uses the ResultStore interface, so swapping JSON for a database
-    changes nothing in the search flow (open/closed + Liskov).
+    There is no local fallback: if the database cannot be reached, saving returns an error
+    message and reading raises StorageError, so the user is told the search was not saved.
     """
 
     CREATE_TABLE = (
@@ -22,19 +23,12 @@ class PostgresResultStore(ResultStore):
         " created_at TIMESTAMPTZ NOT NULL DEFAULT now())"
     )
 
-    def __init__(self, connection: PostgresConnection):
-        self._db = connection
-
     def load(self) -> str:
         """Make sure the table exists. Returns a warning ('' if fine)."""
-        try:
-            self._db.run(self.CREATE_TABLE)
-            return ""
-        except Exception as error:
-            return f"Could not connect to the database ({error})."
+        return self.prepare()
 
     def count(self) -> int:
-        rows, _ = self._db.run("SELECT COUNT(*) FROM past_searches")
+        rows, _ = self._run("SELECT COUNT(*) FROM past_searches")
         return int(rows[0][0])
 
     def save(self, entry: dict) -> Optional[str]:
@@ -48,18 +42,19 @@ class PostgresResultStore(ResultStore):
         params = (entry["query_id"], entry["query"], json.dumps(entry["criteria"]),
                   json.dumps(entry["result"]), entry.get("note"))
         try:
-            self._db.run(sql, params)
+            self._run(sql, params)
             return None
         except Exception as error:
-            return f"Could not save the search to the database ({error})."
+            return f"Could not save the search to the Supabase database ({describe(error)})."
 
     def get_all(self) -> list[dict]:
         try:
-            rows, _ = self._db.run(
+            rows, _ = self._run(
                 "SELECT query_id, query_text, criteria, result, note FROM past_searches"
                 " ORDER BY created_at, query_id")
-        except Exception:
-            return []
+        except Exception as error:
+            raise StorageError(
+                f"Could not load past searches from the Supabase database ({describe(error)}).") from error
         entries = []
         for query_id, query_text, criteria, result, note in rows:
             entry = {
@@ -75,17 +70,15 @@ class PostgresResultStore(ResultStore):
 
     def update_note(self, query_id: str, note: str) -> Optional[str]:
         try:
-            _, changed = self._db.run(
+            _, changed = self._run(
                 "UPDATE past_searches SET note = %s WHERE query_id = %s", (note.strip(), query_id))
-            if changed == 0:
-                return f"No saved search with id {query_id}."
-            return None
         except Exception as error:
-            return f"Could not update the note in the database ({error})."
+            return f"Could not update the note in the Supabase database ({describe(error)})."
+        return None if changed else f"No saved search with id {query_id}."
 
     def delete(self, query_id: str) -> Optional[str]:
         try:
-            _, removed = self._db.run("DELETE FROM past_searches WHERE query_id = %s", (query_id,))
+            _, removed = self._run("DELETE FROM past_searches WHERE query_id = %s", (query_id,))
         except Exception as error:
-            return f"Could not delete the search from the database ({error})."
+            return f"Could not delete the search from the Supabase database ({describe(error)})."
         return None if removed else f"No saved search with id {query_id}."

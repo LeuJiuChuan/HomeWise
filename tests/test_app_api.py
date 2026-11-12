@@ -7,9 +7,9 @@ import unittest
 
 from ai_manager import AIManager, FakeClient
 from web_app import WebApp, create_app
-from data_manager import CsvTransactionLoader, JsonCacheStore, JsonResultStore
-from data_manager.users import JsonUserStore
+from data_manager import CsvTransactionLoader
 from logic_manager import LogicManager
+from tests.fake_db import fake_stores
 
 
 ROW = {
@@ -43,18 +43,12 @@ class FlaskApiTests(unittest.TestCase):
             writer.writeheader()
             writer.writerow(ROW)
         replies = [PARSE_REPLY, ANALYSIS_REPLY] * 3
-        self.ai = AIManager(
-            FakeClient(replies), JsonCacheStore(os.path.join(self.folder, "cache.json")),
-            sleep=lambda _: None,
-        )
+        self.db, results, cache, users = fake_stores()
+        self.ai = AIManager(FakeClient(replies), cache, sleep=lambda _: None)
 
         def make_app(config):
-            return WebApp(
-                config, self.ai, LogicManager(),
-                JsonResultStore(os.path.join(self.folder, "results.json")),
-                CsvTransactionLoader(self.data_path),
-                JsonUserStore(os.path.join(self.folder, "users.json")),
-            )
+            return WebApp(config, self.ai, LogicManager(), results,
+                          CsvTransactionLoader(self.data_path), users)
 
         self.app = create_app(app_factory=make_app)
         self.app.config.update(TESTING=True)
@@ -170,6 +164,40 @@ class FlaskApiTests(unittest.TestCase):
         gone = self.client.post("/api/login", json={"username": "marcus", "password": "password-two"})
         self.assertEqual(gone.status_code, 401)
         self.assertEqual(self.client.get("/api/history", headers=auth).status_code, 401)  # session ended
+
+    def test_database_down_search_is_not_saved_and_history_fails(self):
+        auth = self.sign_up()
+        query = "I want a four room flat in Bedok with a reasonable completed sale price."
+        criteria = self.client.post("/api/parse", json={"query": query}).json["criteria"]
+        self.db.fail = True   # Supabase unreachable from here on
+
+        searched = self.client.post("/api/search", json={"query": query, "criteria": criteria}, headers=auth)
+        self.assertEqual(searched.status_code, 200)                     # the result is still shown...
+        self.assertIn("not saved to your past searches", searched.json["save_error"])  # ...with a prompt
+        self.assertEqual(self.db.past, {})
+
+        history = self.client.get("/api/history", headers=auth)
+        self.assertEqual(history.status_code, 503)
+        self.assertIn("Supabase database", history.json["error"])
+        login = self.client.post("/api/login", json={"username": "marcus", "password": "password-one"})
+        self.assertIn("Supabase database", login.json["error"])
+        self.assertEqual(self.client.get("/api/history").json["entries"], [])   # guests: nothing to load
+
+    def test_info_reports_an_unconfigured_database(self):
+        from data_manager import StoreFactory
+        results, cache, users = StoreFactory.create(environ={})   # no DATABASE_URL
+
+        def make_app(config):
+            return WebApp(config, AIManager(FakeClient([]), cache, sleep=lambda _: None), LogicManager(),
+                          results, CsvTransactionLoader(self.data_path), users)
+
+        client = create_app(app_factory=make_app).test_client()
+        info = client.get("/api/info").json
+        self.assertEqual(info["storage"], "Supabase database (not connected)")
+        self.assertTrue(any("DATABASE_URL is not set" in w for w in info["warnings"]))
+        register = client.post("/api/register", json={"username": "marcus", "password": "password-one"})
+        self.assertEqual(register.status_code, 422)
+        self.assertIn("DATABASE_URL is not set", register.json["error"])
 
     def test_invalid_requests_return_client_errors(self):
         short = self.client.post("/api/parse", json={"query": "too short"})

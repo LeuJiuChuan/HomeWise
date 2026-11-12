@@ -13,6 +13,7 @@ from flask import Flask, jsonify, request, send_from_directory
 
 from app import App
 from config import AppConfig
+from data_manager import StorageError
 from io_manager import ConsoleIO
 from logic_manager.auth import AccountRules, SessionManager
 
@@ -33,27 +34,19 @@ def create_app(*, initialize=False, app_factory: Optional[Callable[[AppConfig], 
                 config = AppConfig()
                 hosted = bool(os.environ.get("VERCEL"))
                 if hosted:
-                    # The deployed source is read-only; keep the CSV bundled and
-                    # writes in temporary storage, without loading local history.
+                    # The deployed source is read-only: read the bundled CSV and keep
+                    # the log in temporary storage. Past searches live in Supabase.
                     config.data_dir = tempfile.mkdtemp(prefix="homewise-")
                     config.data_path = os.environ.get(
                         "HDB_DATA_PATH",
                         os.path.join(os.path.dirname(__file__), "data", "resale_flat_prices.csv"),
                     )
-                    config.results_path = os.path.join(config.data_dir, "results.json")
-                    config.cache_path = os.path.join(config.data_dir, "ai_cache.json")
-                    config.users_path = os.path.join(config.data_dir, "users.json")
                     config.log_path = os.path.join(config.data_dir, "app.log")
                 config.setup_logging()
                 instance = (app_factory or WebApp)(config)
                 error = instance.start()
                 if error:
                     raise RuntimeError(error)
-                if hosted:
-                    instance.warnings.append(
-                        "Demo hosting: search history and AI cache are temporary, "
-                        "shared by visitors on this instance, and may reset at any time."
-                    )
                 app.extensions["advisor"] = instance
             return app.extensions["advisor"]
 
@@ -144,8 +137,14 @@ def create_app(*, initialize=False, app_factory: Optional[Callable[[AppConfig], 
         username, problem = signed_in_user()
         if problem:
             return problem
-        return jsonify(entries=advisor().history(
-            request.args.get("town", ""), request.args.get("flat_type", ""), username=username))
+        if username is None:
+            return jsonify(entries=[])  # guests have no past searches
+        try:
+            entries = advisor().history(
+                request.args.get("town", ""), request.args.get("flat_type", ""), username=username)
+        except StorageError as error:
+            return jsonify(error=str(error)), 503
+        return jsonify(entries=entries)
 
     @app.post("/api/parse")
     @app.post("/api/search")
@@ -177,7 +176,7 @@ def create_app(*, initialize=False, app_factory: Optional[Callable[[AppConfig], 
             return jsonify(error="Log in to manage saved searches."), 401
         error = advisor().delete(query_id, username=username)
         if error:
-            return jsonify(error=error), 404 if error.startswith("No saved search") else 500
+            return jsonify(error=error), 404 if error.startswith("No saved search") else 503
         return jsonify(ok=True)
 
     @app.errorhandler(404)

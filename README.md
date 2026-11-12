@@ -20,12 +20,14 @@ AI manager's default model.
 
 The included transaction CSV is `data/resale_flat_prices.csv`. Its required
 columns are listed in `data_manager.REQUIRED_COLUMNS`. Set `HDB_DATA_PATH`
-to use another CSV and `HDB_DATA_DIR` to choose where results, the AI cache and
-logs are saved. Searches use the latest 12 months available in the CSV.
+to use another CSV and `HDB_DATA_DIR` to choose where the log is saved. Searches use the latest 12 months available in the CSV.
 
 The menu offers new searches, past searches and quit. Confirm the parsed
-criteria before a search runs. Results and cached AI responses are saved as
-`results.json` and `ai_cache.json` in the data directory.
+criteria before a search runs. Past searches, accounts and cached AI responses
+are stored in the Supabase database given by `DATABASE_URL` (see
+`SUPABASE_SETUP.md`). Only logged-in users' searches are saved. If the database
+cannot be reached, the search result is still shown, followed by a message that
+it was not saved; viewing past searches and logging in show an error instead.
 
 During AI calls, the terminal cycles one to three dots after `Loading`.
 Retries show `Retrying(1)` and `Retrying(2)`, including any retry wait.
@@ -45,8 +47,8 @@ python main.py web    # then open http://127.0.0.1:8000
 step), past-search filtering, re-running and deleting saved searches.
 
 Docker runs `main.py web`, while Vercel imports its WSGI `app` through `index.py`
-without starting a local server. Local and Docker runs retain JSON history
-and cache in `HDB_DATA_DIR`; Vercel uses temporary instance storage.
+without starting a local server. Every deployment keeps history, accounts and the
+AI cache in Supabase, so set `DATABASE_URL` wherever the app runs.
 
 ## Validate and test locally
 
@@ -204,14 +206,12 @@ through `.vercelignore`; function exclusions add another bundle safeguard.
 
 ### Hosted history and cache
 
-On Vercel, the bundled CSV is read from the deployed source, while JSON history,
-AI cache and logs are written to a fresh temporary directory per function
-instance. This avoids writing to Vercel's read-only deployment filesystem and
-does not load the repository's local search history. The UI displays a notice
-that hosted history/cache are temporary and shared by visitors using the same
-instance. They may disappear on cold starts or redeployments and differ across
-instances. Do not rely on them for durable or private records. Local CLI,
-Flask server and Docker volume behavior are unchanged.
+On Vercel, the bundled CSV is read from the deployed source and logs are
+written to a fresh temporary directory per function instance. Search history,
+accounts and the AI cache are stored in Supabase, so they persist across cold
+starts, redeployments and instances. Add `DATABASE_URL` to the Vercel project's
+environment variables; without it, logging in and saving searches fail with a
+message.
 
 Durable, consistent hosted history requires an external database and a change
 to the result/cache stores. This setup intentionally requires no paid storage

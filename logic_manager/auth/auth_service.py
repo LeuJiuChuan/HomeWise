@@ -1,5 +1,6 @@
 from typing import Optional
 
+from data_manager.storage import StorageError
 from data_manager.users import User, UserStore
 from logic_manager.auth.account_rules import AccountRules
 from logic_manager.auth.login_limiter import LoginLimiter
@@ -9,7 +10,8 @@ from logic_manager.auth.password_hasher import PasswordHasher
 class AuthService:
     """Registers, logs in and manages accounts.
 
-    Association: it uses a UserStore it is given (JSON now, a database later) but does not own it.
+    Association: it uses a UserStore it is given (Supabase) but does not own it.
+    If the database cannot be reached, every method returns that as its error message.
     Composition: it creates and owns its PasswordHasher, AccountRules and LoginLimiter
     (unless tests pass their own).
     """
@@ -50,7 +52,10 @@ class AuthService:
         locked = self._locked_message(key)
         if locked:
             return None, locked
-        user = self._verified_user(key, password)
+        try:
+            user = self._verified_user(key, password)
+        except StorageError as error:
+            return None, str(error)   # database down: not the user's fault, so no failed attempt
         if user is None:
             if self._limiter.record_failure(key) == 0:
                 return None, self._locked_message(key)
@@ -67,7 +72,10 @@ class AuthService:
         locked = self._locked_message(key)
         if locked:
             return locked
-        user = self._verified_user(key, current_password)
+        try:
+            user = self._verified_user(key, current_password)
+        except StorageError as error:
+            return str(error)
         if user is None:
             if self._limiter.record_failure(key) == 0:
                 return self._locked_message(key)
@@ -88,7 +96,11 @@ class AuthService:
         locked = self._locked_message(key)
         if locked:
             return locked
-        if self._verified_user(key, password) is None:
+        try:
+            user = self._verified_user(key, password)
+        except StorageError as error:
+            return str(error)
+        if user is None:
             if self._limiter.record_failure(key) == 0:
                 return self._locked_message(key)
             return "Password is incorrect."

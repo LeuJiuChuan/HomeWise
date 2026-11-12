@@ -31,14 +31,11 @@ from data_manager.analysis import (
     RelaxationAnalyser,
 )
 from data_manager.storage import (
-    JsonFile,
+    StorageError,
     ResultStore,
-    JsonResultStore,
-    JsonCacheStore,
     PostgresConnection,
     PostgresResultStore,
     PostgresCacheStore,
-    FallbackJsonResultStore,
     StoreFactory,
 )
 
@@ -60,13 +57,10 @@ __all__ = [
     "SearchResult",
     "StatsCalculator",
     "RelaxationAnalyser",
-    "JsonFile",
+    "StorageError",
     "ResultStore",
-    "JsonResultStore",
-    "JsonCacheStore",
     "PostgresConnection",
     "PostgresResultStore",
     "PostgresCacheStore",
-    "FallbackJsonResultStore",
     "StoreFactory",
 ]
