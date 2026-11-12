@@ -39,6 +39,14 @@ class UserStore(ABC):
         user.searches.append(query_id)
         return self.update(user)
 
+    def remove_search(self, username: str, query_id: str) -> Optional[str]:
+        """Unlink a deleted search from its user."""
+        user = self.get(username)
+        if user is None or query_id not in user.searches:
+            return None
+        user.searches.remove(query_id)
+        return self.update(user)
+
     def search_ids(self, username: str) -> set[str]:
         """The query_ids of a user's saved searches (empty if the user does not exist)."""
         user = self.get(username)

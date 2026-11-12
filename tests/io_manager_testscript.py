@@ -16,7 +16,9 @@ from pathlib import Path
 if __name__ == "__main__" and not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import io_manager
+from io_manager import ConsoleIO, Formatter, UserInterface
+
+console = ConsoleIO()  # one ConsoleIO object, exactly as CliApp uses it
 
 
 # ---------------------------------------------------------------------------
@@ -62,18 +64,26 @@ WINDOW = ("2025-10", "2026-09")
 
 def test_menu_validation():
     # Empty input -> warning; "5" and "abc" -> errors; then "1" is accepted
-    value, out = run(io_manager.get_menu_choice, ["", "5", "abc", "1"])
+    value, out = run(console.get_menu_choice, ["", "5", "abc", "1"])
     assert value == "1"
     assert "[!] No option entered" in out
-    assert out.count("[x] Please enter 1, 2 or 3.") == 2
+    assert out.count("[x] Please enter 1, 2, 3 or 4.") == 2
 
     # Spaces around a valid choice are ignored
-    value, _ = run(io_manager.get_menu_choice, ["  2  "])
+    value, _ = run(console.get_menu_choice, ["  2  "])
     assert value == "2"
 
-    # Ctrl+C quits instead of crashing
-    value, _ = run(io_manager.get_menu_choice, [KeyboardInterrupt])
-    assert value == "3"
+    # Ctrl+C quits (option 4) instead of crashing
+    value, _ = run(console.get_menu_choice, [KeyboardInterrupt])
+    assert value == "4"
+
+    # ConsoleIO keeps the UserInterface contract; the interface itself cannot be created
+    assert isinstance(console, UserInterface)
+    try:
+        UserInterface()
+        assert False, "UserInterface should be abstract"
+    except TypeError:
+        pass
 
 
 # ---------------------------------------------------------------------------
@@ -82,19 +92,19 @@ def test_menu_validation():
 
 def test_query_validation():
     # Too short -> error with character count, then a valid query is accepted
-    value, out = run(io_manager.prompt_query, ["4 room Punggol", LONG_QUERY])
+    value, out = run(console.prompt_query, ["4 room Punggol", LONG_QUERY])
     assert value == LONG_QUERY
     assert "(14/40 characters)" in out
 
     # Padding with spaces doesn't get past the 40-character minimum
     padded = "4 room" + " " * 50 + "Punggol"
-    value, out = run(io_manager.prompt_query, [padded, LONG_QUERY])
+    value, out = run(console.prompt_query, [padded, LONG_QUERY])
     assert value == LONG_QUERY
     assert "(14/40 characters)" in out
 
     # Every way of cancelling returns None
     for cancel in ["back", "Q", KeyboardInterrupt, EOFError]:
-        value, _ = run(io_manager.prompt_query, [cancel])
+        value, _ = run(console.prompt_query, [cancel])
         assert value is None, f"expected None for {cancel!r}"
 
 
@@ -107,25 +117,25 @@ def test_sql_injection_input():
     injection = "4 room in Punggol'; DROP TABLE resale_flats; -- OR '1'='1'"
 
     # The query comes back exactly as typed: plain text, nothing run, no crash
-    value, _ = run(io_manager.prompt_query, [injection])
+    value, _ = run(console.prompt_query, [injection])
     assert value == injection, "injection query was changed"
     assert isinstance(value, str), "injection query is not plain text"
 
     # A short injection attempt is still rejected by the length rule
-    value, out = run(io_manager.prompt_query, ["' OR 1=1 --", LONG_QUERY])
+    value, out = run(console.prompt_query, ["' OR 1=1 --", LONG_QUERY])
     assert value == LONG_QUERY, "short injection was accepted"
     assert "[x] Please give more detail" in out, "no error for short injection"
 
     # Injection typed into the past-search filters (town, flat type) is stored as plain text
-    value, _ = run(io_manager.prompt_past_filter,
+    value, _ = run(console.prompt_past_filter,
                    ["PUNGGOL'; DROP TABLE searches; --", "' OR '1'='1"])
     assert value == {"town": "PUNGGOL'; DROP TABLE searches; --",
                      "flat_type": "' OR '1'='1"}, f"past filter gave {value}"
 
     # Injection text in the menu is just an invalid choice
-    value, out = run(io_manager.get_menu_choice, ["1; DROP TABLE users", "3"])
+    value, out = run(console.get_menu_choice, ["1; DROP TABLE users", "3"])
     assert value == "3", "menu accepted injection text"
-    assert "[x] Please enter 1, 2 or 3." in out, "no error for injection in menu"
+    assert "[x] Please enter 1, 2, 3 or 4." in out, "no error for injection in menu"
 
 
 # ---------------------------------------------------------------------------
@@ -144,7 +154,7 @@ def test_criteria_confirmation():
     }
 
     # Exact readable lines, with firm/preference tags
-    assert io_manager.format_criteria_lines(criteria) == [
+    assert Formatter.criteria_lines(criteria) == [
         "Town: ANG MO KIO (firm)",
         "Flat type: 3 ROOM, 4 ROOM (preference)",
         "Storey: 0 to any (preference)",
@@ -153,15 +163,15 @@ def test_criteria_confirmation():
     ]
 
     # Invalid answer -> error and ask again, then "YES" confirms
-    value, out = run(io_manager.confirm_criteria, ["maybe", "YES"], criteria)
+    value, out = run(console.confirm_criteria, ["maybe", "YES"], criteria)
     assert value is True
     assert "  - Town: ANG MO KIO (firm)" in out
     assert "Not understood: near MRT" in out
     assert "[x] Please answer y or n." in out
 
     # "no" and Ctrl+C both cancel
-    assert run(io_manager.confirm_criteria, ["no"], criteria)[0] is False
-    assert run(io_manager.confirm_criteria, [KeyboardInterrupt], criteria)[0] is False
+    assert run(console.confirm_criteria, ["no"], criteria)[0] is False
+    assert run(console.confirm_criteria, [KeyboardInterrupt], criteria)[0] is False
 
 
 # ---------------------------------------------------------------------------
@@ -192,17 +202,17 @@ def test_result_display():
     }
 
     # Full result: key sections appear, money is formatted, disclaimer is last
-    _, out = run(io_manager.show_result, [], result, WINDOW)
+    _, out = run(console.show_result, [], result, WINDOW)
     assert "Outcome: Achievable   (confidence 0.81)" in out
     assert "Price range: $300,000 to $340,000 (middle half), median $318,000" in out
     assert "Typical flat: 3 ROOM New Generation in ANG MO KIO, 67 sqm" in out
     assert "  - Plenty of matching sales [42 sales]" in out
     assert "Note: Median remaining lease is under 60 years." in out
-    assert out.rstrip().endswith(io_manager.DISCLAIMER)
+    assert out.rstrip().endswith(ConsoleIO.DISCLAIMER)
 
     # Thin evidence: price range is hidden with an explanation
     result.update(label="Insufficient data", match_count=3, price_range=None)
-    _, out = run(io_manager.show_result, [], result, WINDOW)
+    _, out = run(console.show_result, [], result, WINDOW)
     assert "Price range withheld" in out
     assert "Price range: $" not in out
 

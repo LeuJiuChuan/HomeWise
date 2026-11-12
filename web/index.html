@@ -36,6 +36,8 @@
   .login-card p.sub { margin: 0 0 20px; color: var(--muted); }
   .field { margin-bottom: 12px; }
   .field label { display: block; font-size: .82rem; font-weight: 600; margin-bottom: 4px; }
+  .hint { display: block; font-size: .75rem; color: var(--muted); margin-top: 4px; }
+  .hint.bad { color: var(--bad); }
   .field input { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); }
   .btn { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 10px 14px; font-weight: 600; }
   .btn:hover { background: var(--soft); }
@@ -213,16 +215,17 @@
 </head>
 <body>
 
-<!-- LOGIN (placeholder: nothing is sent to a server) -->
+<!-- LOGIN: real accounts, checked by the server and stored in data/users.json -->
 <div id="login" hidden>
   <form class="login-card" id="login-form">
     <div class="logo grad" aria-hidden="true">⌂</div>
     <h1 id="login-title">Welcome to HomeWise</h1>
     <p class="sub">Your AI advisor for HDB resale prices.</p>
     <div class="field" id="name-field" hidden><label for="l-name">Name</label><input id="l-name" autocomplete="name" placeholder="Alex Tan"></div>
-    <div class="field"><label for="l-email">Email</label><input id="l-email" type="email" autocomplete="email" placeholder="you@example.com" required></div>
-    <div class="field"><label for="l-pass">Password</label><input id="l-pass" type="password" autocomplete="current-password" placeholder="••••••••" required minlength="4"></div>
+    <div class="field"><label for="l-user">Username</label><input id="l-user" autocomplete="username" placeholder="e.g. marcus_tan" required aria-describedby="user-hint"><small class="hint" id="user-hint" hidden></small></div>
+    <div class="field"><label for="l-pass">Password</label><input id="l-pass" type="password" autocomplete="current-password" placeholder="••••••••" required aria-describedby="pass-hint"><small class="hint" id="pass-hint" hidden></small></div>
     <button class="btn primary block" id="login-submit" type="submit">Log in</button>
+    <p class="fine" id="login-error" role="alert" style="color: var(--bad)" hidden></p>
     <div class="divider">or</div>
     <div class="sso">
       <button class="btn block" type="button" data-soon="Singpass login">Continue with Singpass</button>
@@ -230,7 +233,7 @@
       <button class="btn block" type="button" id="guest">Continue as guest</button>
     </div>
     <p class="fine"><span id="switch-text">New here?</span> <button class="link" type="button" id="switch-mode">Create an account</button></p>
-    <p class="fine">Demo sign-in only. Accounts are not real and nothing leaves your browser.</p>
+    <p class="fine">Guests can search, but their searches are not saved.</p>
   </form>
 </div>
 
@@ -294,6 +297,23 @@
       <label class="switch"><input type="checkbox" data-pref="remember" aria-label="Remember criteria"><span></span></label></div>
     <div class="set-row"><div>Export my searches <span class="soon">Soon</span><small>Download as CSV or PDF</small></div>
       <button class="btn small" data-soon="Export">Export</button></div>
+    <div id="account-settings" hidden>
+      <h3 style="margin:20px 0 4px">Account</h3>
+      <form id="pw-form" class="set-row" style="display:block">
+        <div>Change password<small id="pw-rule"></small></div>
+        <div class="field" style="margin-top:8px"><input id="pw-current" type="password" placeholder="Current password" autocomplete="current-password" required aria-label="Current password"></div>
+        <div class="field"><input id="pw-new" type="password" placeholder="New password" autocomplete="new-password" required aria-label="New password"></div>
+        <div class="field"><input id="pw-confirm" type="password" placeholder="Confirm new password" autocomplete="new-password" required aria-label="Confirm new password"></div>
+        <p class="hint" id="pw-msg" role="status" hidden></p>
+        <button class="btn small" type="submit">Change password</button>
+      </form>
+      <form id="del-form" class="set-row" style="display:block">
+        <div>Delete account<small>Permanently deletes your account and all your saved searches.</small></div>
+        <div class="field" style="margin-top:8px"><input id="del-pass" type="password" placeholder="Password" autocomplete="current-password" required aria-label="Password to delete account"></div>
+        <p class="hint bad" id="del-msg" role="alert" hidden></p>
+        <button class="btn small danger" type="submit">Delete account</button>
+      </form>
+    </div>
     <div class="actions" style="justify-content:flex-end;margin-top:16px"><button class="btn primary" id="set-close">Done</button></div>
   </div>
 </div>
@@ -326,8 +346,10 @@ async function api(path, options) {
     if (typeof options?.body === "string" && !headers.has("Content-Type")) {
       headers.set("Content-Type", "application/json");
     }
+    if (user?.token) headers.set("Authorization", "Bearer " + user.token);
     const res = await fetch(path, { ...options, headers });
     const data = await res.json().catch(() => ({}));
+    if (res.status === 401 && user?.token) { store.del("hdb_user"); location.reload(); }
     if (!res.ok && !data.error) data.error = `Request failed (${res.status}).`;
     return data;
   } catch { return { error: "Could not reach the server. Please try again shortly." }; }
@@ -355,11 +377,14 @@ $("theme").onclick = () => {
   store.set("hdb_theme", themeMode); applyTheme(themeMode); $("set-theme").value = themeMode;
 };
 
-/* ---------- login (placeholder) ---------- */
+/* ---------- login (accounts on the server) ---------- */
 let signup = false;
 function setSignup(on) {
   signup = on;
-  $("name-field").hidden = !on;
+  $("name-field").hidden = true;  // accounts use a username only
+  $("user-hint").hidden = !on; $("pass-hint").hidden = !on;  // rules shown when creating an account
+  checkUsername(); checkPassword();
+  $("login-error").hidden = true;
   $("login-title").textContent = on ? "Create your account" : "Welcome to HomeWise";
   $("login-submit").textContent = on ? "Sign up" : "Log in";
   $("switch-text").textContent = on ? "Already have an account?" : "New here?";
@@ -367,6 +392,45 @@ function setSignup(on) {
   $("l-pass").autocomplete = on ? "new-password" : "current-password";
 }
 $("switch-mode").onclick = () => setSignup(!signup);
+// The rules come from the server (GET /api/account-rules -> AccountRules), the same object
+// the server and the CLI use, so the numbers are written in one place only.
+let RULES = null;
+async function loadRules() {
+  const data = await api("/api/account-rules");
+  if (!data.error) RULES = data;
+  if (RULES) $("pw-rule").textContent = "New password: " + RULES.password_rule;
+  checkUsername(); checkPassword();
+}
+function usernameProblem(name) {
+  if (!RULES) return "";
+  if (name.length < RULES.min_username_length) return `Too short: ${name.length}/${RULES.min_username_length} characters minimum.`;
+  if (name.length > RULES.max_username_length) return `Too long: ${name.length}/${RULES.max_username_length} characters maximum.`;
+  if (!new RegExp(RULES.username_characters).test(name)) return "Only letters, numbers and _ are allowed. No spaces or symbols (like @ . -).";
+  return "";
+}
+function passwordProblem(pw) {
+  if (!RULES) return "";
+  if (pw.length < RULES.min_password_length) return `Too short: ${pw.length}/${RULES.min_password_length} characters minimum.`;
+  if (pw.length > RULES.max_password_length) return `Too long: ${pw.length}/${RULES.max_password_length} characters maximum.`;
+  if (pw.includes(" ")) return "Passwords cannot contain spaces.";
+  return "";
+}
+function checkUsername() {
+  const name = $("l-user").value.trim();
+  const problem = signup && name ? usernameProblem(name) : "";
+  $("user-hint").textContent = problem || RULES?.username_rule || "";
+  $("user-hint").classList.toggle("bad", Boolean(problem));
+  $("l-user").setCustomValidity(problem);  // blocks "Sign up" until the username is valid
+}
+function checkPassword() {
+  const pw = $("l-pass").value;
+  const problem = signup && pw ? passwordProblem(pw) : "";
+  $("pass-hint").textContent = problem || RULES?.password_rule || "";
+  $("pass-hint").classList.toggle("bad", Boolean(problem));
+  $("l-pass").setCustomValidity(problem);  // blocks "Sign up" until the password is valid
+}
+$("l-user").oninput = checkUsername;
+$("l-pass").oninput = checkPassword;
 function signIn(u) {
   user = u; store.set("hdb_user", u);
   $("login").hidden = true; $("app").hidden = false;
@@ -374,11 +438,12 @@ function signIn(u) {
   $("u-plan").textContent = u.guest ? "Guest" : "Free plan";
   startApp();
 }
-$("login-form").addEventListener("submit", (e) => {
+$("login-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const email = $("l-email").value.trim();
-  const name = ($("l-name").value.trim()) || email.split("@")[0].replace(/[._]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-  signIn({ name, email, guest: false });
+  const body = JSON.stringify({ username: $("l-user").value.trim(), password: $("l-pass").value });
+  const data = await api(signup ? "/api/register" : "/api/login", { method: "POST", body });
+  if (data.error) { $("login-error").textContent = data.error; $("login-error").hidden = false; return; }
+  signIn({ name: data.username, token: data.token, guest: false });
 });
 $("guest").onclick = () => signIn({ name: "Guest", email: "", guest: true });
 
@@ -391,10 +456,34 @@ document.addEventListener("click", (e) => {
 });
 $("user-menu").onclick = (e) => {
   const act = e.target.closest("[data-act]")?.dataset.act;
-  if (act === "settings") { $("settings").hidden = false; $("user-menu").hidden = true; $("set-close").focus(); }
-  if (act === "logout") { store.del("hdb_user"); location.reload(); }
+  if (act === "settings") {
+    $("account-settings").hidden = !user?.token;  // only real accounts, not guests
+    $("settings").hidden = false; $("user-menu").hidden = true; $("set-close").focus();
+  }
+  if (act === "logout") {
+    if (user?.token) api("/api/logout", { method: "POST" });
+    store.del("hdb_user"); setTimeout(() => location.reload(), 150);
+  }
 };
 $("set-close").onclick = () => ($("settings").hidden = true);
+$("pw-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const msg = $("pw-msg"); msg.hidden = false; msg.classList.add("bad");
+  const problem = passwordProblem($("pw-new").value);
+  if (problem) { msg.textContent = "New password: " + problem; return; }
+  if ($("pw-new").value !== $("pw-confirm").value) { msg.textContent = "New passwords do not match."; return; }
+  const res = await api("/api/account/password", { method: "POST",
+    body: JSON.stringify({ current: $("pw-current").value, new: $("pw-new").value }) });
+  if (res.error) { msg.textContent = res.error; return; }
+  msg.classList.remove("bad"); msg.textContent = "Password changed."; e.target.reset();
+});
+$("del-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!confirm("Delete your account and all your saved searches? This cannot be undone.")) return;
+  const res = await api("/api/account/delete", { method: "POST", body: JSON.stringify({ password: $("del-pass").value }) });
+  if (res.error) { $("del-msg").textContent = res.error; $("del-msg").hidden = false; return; }
+  store.del("hdb_user"); location.reload();
+});
 $("settings").addEventListener("click", (e) => { if (e.target === $("settings")) $("settings").hidden = true; });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") { $("settings").hidden = true; closeSide(); } });
 $("set-theme").onchange = (e) => { themeMode = e.target.value; store.set("hdb_theme", themeMode); applyTheme(themeMode); };
@@ -410,6 +499,11 @@ $("menu-toggle").onclick = openSide;
 $("share").onclick = () => toast("Sharing is coming soon.");
 
 async function loadHistory() {
+  if (user?.guest) {  // guests' searches are never saved
+    entries = [];
+    $("history").innerHTML = `<div class="side-empty">Guest searches are not saved. Log in to keep a history.</div>`;
+    return;
+  }
   const q = new URLSearchParams({ town: $("f-town").value, flat_type: $("f-type").value });
   const data = await api("/api/history?" + q);
   entries = data.entries || [];
@@ -689,8 +783,10 @@ async function startApp() {
   info.warnings.forEach((w) => addBot(`<div class="note warn">${esc(w)}</div>`));
 }
 (function init() {
+  loadRules();
   const saved = store.get("hdb_user", null);
-  if (saved && saved.name) signIn(saved); else $("login").hidden = false;
+  // a real account needs its server token; old demo logins without one go back to the login screen
+  if (saved && saved.name && (saved.guest || saved.token)) signIn(saved); else $("login").hidden = false;
 })();
 </script>
 </body>
