@@ -99,7 +99,9 @@ class App(ABC):
                 "notes": notes}
 
     def search(self, query: str, criteria: dict,
-               on_attempt: Optional[Callable[[int], None]] = None) -> dict:
+               on_attempt: Optional[Callable[[int], None]] = None,
+               username: Optional[str] = None) -> dict:
+        """Run a search. Signed-in users' searches are saved; guests' are shown but never saved."""
         criteria, _, problem = self.logic.validate_criteria(criteria, self._vocabulary)
         if problem:
             return {"error": problem}
@@ -118,30 +120,69 @@ class App(ABC):
             result = self.logic.assess_result(criteria, stats, relaxation, analysis)
             result["comparables"] = comparables
             result["listings"] = listings
-            owner = f"{self.current_user} " if self.current_user else ""  # same query, different users: separate entries
-            entry = {"query_id": ResultStore.make_query_id(owner + query), "query": query,
+            owner = username or self.current_user  # None = guest
+            # the username is part of the id, so the same query by two users gives two entries
+            entry = {"query_id": ResultStore.make_query_id(f"{owner or 'guest'} {query}"), "query": query,
                      "criteria": criteria, "result": result}
-            warnings = [message for message in
-                        (self.store.save(entry), self.ai.save_cache()) if message]
-            if self.current_user:
-                linked = self.users.add_search(self.current_user, entry["query_id"])
+            saves = (self.store.save(entry), self.ai.save_cache()) if owner else (self.ai.save_cache(),)
+            warnings = [message for message in saves if message]
+            if owner:
+                linked = self.users.add_search(owner, entry["query_id"])
                 if linked:
                     warnings.append(linked)
         if ai_error:
             warnings.insert(0, f"AI analysis unavailable ({ai_error}). Showing the search figures only.")
         return {"entry": self.present(entry), "warnings": warnings}
 
-    def history(self, town: str, flat_type: str) -> list[dict]:
+    def history(self, town: str, flat_type: str, username: Optional[str] = None) -> list[dict]:
+        """The signed-in user's own saved searches. Guests have none."""
+        owner = username or self.current_user
+        if not owner:
+            return []
         with self._lock:
-            entries = self.store.find(town=town.strip(), flat_type=flat_type.strip())
-            if self.current_user:  # signed in: only this user's own saved searches
-                mine = self.users.search_ids(self.current_user)
-                entries = [entry for entry in entries if entry.get("query_id") in mine]
+            mine = self.users.search_ids(owner)
+            entries = [entry for entry in self.store.find(town=town.strip(), flat_type=flat_type.strip())
+                       if entry.get("query_id") in mine]
         return [self.present(entry) for entry in reversed(entries)]
 
-    def delete(self, query_id: str) -> Optional[str]:
+    def delete(self, query_id: str, username: Optional[str] = None) -> Optional[str]:
+        """Delete one of the signed-in user's saved searches (never someone else's)."""
+        owner = username or self.current_user
         with self._lock:
-            return self.store.delete(query_id)
+            if not owner or query_id not in self.users.search_ids(owner):
+                return f"No saved search with id {query_id}."
+            error = self.store.delete(query_id)
+            return error or self.users.remove_search(owner, query_id)
+
+    def register(self, username: str, password: str) -> tuple[Optional[str], Optional[str]]:
+        """Create an account. Returns (username, None) or (None, error)."""
+        with self._lock:
+            user, error = self.auth.register(username.strip().lower(), password)
+        return (None, error) if error else (user.username, None)
+
+    def change_password(self, username: str, current: str, new: str) -> Optional[str]:
+        """Returns an error or None."""
+        with self._lock:
+            return self.auth.change_password(username, current, new)
+
+    def delete_account(self, username: str, password: str) -> Optional[str]:
+        """Delete the account and all of its saved searches. Returns an error or None."""
+        with self._lock:
+            query_ids = self.users.search_ids(username)
+            error = self.auth.delete_account(username, password)
+            if error:
+                return error
+            for query_id in query_ids:
+                self.store.delete(query_id)
+            if self.current_user == username:
+                self.current_user = None
+        return None
+
+    def login(self, username: str, password: str) -> tuple[Optional[str], Optional[str]]:
+        """Check a log in. Returns (username, None) or (None, error)."""
+        with self._lock:
+            user, error = self.auth.login(username.strip().lower(), password)
+        return (None, error) if error else (user.username, None)
 
     @staticmethod
     def present(entry: dict) -> dict:

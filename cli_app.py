@@ -4,11 +4,12 @@ from typing import Optional
 
 from app import App
 from config import AppConfig
-from io_manager import ConsoleIO
+from io_manager import ConsoleIO, UserInterface
 
 
 class CliApp(App):
-    def __init__(self, config: Optional[AppConfig] = None, io: Optional[ConsoleIO] = None, **managers):
+    def __init__(self, config: Optional[AppConfig] = None, io: Optional[UserInterface] = None, **managers):
+        # any UserInterface works; ConsoleIO is the terminal one
         super().__init__(config, **managers)
         self._io = io or ConsoleIO()
 
@@ -43,6 +44,32 @@ class CliApp(App):
             self._io.show_logged_in(user.username, new_account=(choice == "2"))
             return True
 
+    def _account_settings(self) -> bool:
+        """Change password or delete the account. False if the account was deleted (signed out)."""
+        while True:
+            choice = self._io.get_account_settings_choice()
+            if choice == "3":
+                return True
+            if choice == "1":
+                details = self._io.prompt_password_change()
+                if details is None:
+                    continue
+                error = self.change_password(self.current_user, *details)
+                if error:
+                    self._io.show_error(error)
+                else:
+                    self._io.show_message("Password changed.")
+                continue
+            password = self._io.confirm_account_deletion()
+            if password is None:
+                continue
+            error = self.delete_account(self.current_user, password)
+            if error:
+                self._io.show_error(error)
+                continue
+            self._io.show_message("Your account and its saved searches have been deleted.")
+            return False
+
     def launch(self) -> None:
         """Load search data, then handle new searches, saved searches and quitting."""
         self._config.setup_logging()
@@ -56,9 +83,15 @@ class CliApp(App):
             return
         while True:
             choice = self._io.get_menu_choice()
-            if choice == "3":
+            if choice == "4":
                 self._io.show_message("Goodbye.")
                 return
+            if choice == "3":
+                if not self._account_settings():  # account deleted: back to log in / register
+                    if not self._sign_in():
+                        self._io.show_message("Goodbye.")
+                        return
+                continue
             if choice == "2":
                 wanted = self._io.prompt_past_filter()
                 self._io.show_past_results(self.history(**wanted))

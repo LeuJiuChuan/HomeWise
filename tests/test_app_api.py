@@ -8,6 +8,7 @@ import unittest
 from ai_manager import AIManager, FakeClient
 from web_app import WebApp, create_app
 from data_manager import CsvTransactionLoader, JsonCacheStore, JsonResultStore
+from data_manager.users import JsonUserStore
 from logic_manager import LogicManager
 
 
@@ -41,7 +42,7 @@ class FlaskApiTests(unittest.TestCase):
             writer = csv.DictWriter(file, fieldnames=ROW)
             writer.writeheader()
             writer.writerow(ROW)
-        replies = [PARSE_REPLY, ANALYSIS_REPLY]
+        replies = [PARSE_REPLY, ANALYSIS_REPLY] * 3
         self.ai = AIManager(
             FakeClient(replies), JsonCacheStore(os.path.join(self.folder, "cache.json")),
             sleep=lambda _: None,
@@ -52,6 +53,7 @@ class FlaskApiTests(unittest.TestCase):
                 config, self.ai, LogicManager(),
                 JsonResultStore(os.path.join(self.folder, "results.json")),
                 CsvTransactionLoader(self.data_path),
+                JsonUserStore(os.path.join(self.folder, "users.json")),
             )
 
         self.app = create_app(app_factory=make_app)
@@ -66,7 +68,13 @@ class FlaskApiTests(unittest.TestCase):
         self.assertIn("BEDOK", response.json["towns"])
         self.assertEqual(response.headers["Cache-Control"], "no-store")
 
+    def sign_up(self, username="marcus", password="password-one"):
+        response = self.client.post("/api/register", json={"username": username, "password": password})
+        self.assertEqual(response.status_code, 200)
+        return {"Authorization": "Bearer " + response.json["token"]}
+
     def test_parse_and_search_workflow(self):
+        auth = self.sign_up()
         query = "I want a four room flat in Bedok with a reasonable completed sale price."
         parsed = self.client.post("/api/parse", json={"query": query})
 
@@ -75,18 +83,93 @@ class FlaskApiTests(unittest.TestCase):
 
         searched = self.client.post("/api/search", json={
             "query": query, "criteria": parsed.json["criteria"],
-        })
+        }, headers=auth)
         self.assertEqual(searched.status_code, 200)
         self.assertEqual(searched.json["entry"]["result"]["match_count"], 1)
 
-        history = self.client.get("/api/history?town=bedok")
+        history = self.client.get("/api/history?town=bedok", headers=auth)
         self.assertEqual(history.status_code, 200)
         self.assertEqual(len(history.json["entries"]), 1)
 
         query_id = history.json["entries"][0]["query_id"]
-        deleted = self.client.delete(f"/api/history/{query_id}")
+        deleted = self.client.delete(f"/api/history/{query_id}", headers=auth)
         self.assertEqual(deleted.status_code, 200)
+        self.assertEqual(self.client.get("/api/history", headers=auth).json["entries"], [])
+
+    def test_guest_searches_are_not_saved_and_users_are_separate(self):
+        query = "I want a four room flat in Bedok with a reasonable completed sale price."
+        criteria = self.client.post("/api/parse", json={"query": query}).json["criteria"]
+        guest = self.client.post("/api/search", json={"query": query, "criteria": criteria})
+        self.assertEqual(guest.status_code, 200)                       # guests can still search
         self.assertEqual(self.client.get("/api/history").json["entries"], [])
+        marcus = self.sign_up()
+        self.assertEqual(self.client.get("/api/history", headers=marcus).json["entries"], [])
+        self.client.post("/api/search", json={"query": query, "criteria": criteria}, headers=marcus)
+        ethan = self.sign_up("ethan", "password-two")
+        self.assertEqual(len(self.client.get("/api/history", headers=marcus).json["entries"]), 1)
+        self.assertEqual(self.client.get("/api/history", headers=ethan).json["entries"], [])
+        entry_id = self.client.get("/api/history", headers=marcus).json["entries"][0]["query_id"]
+        self.assertEqual(self.client.delete(f"/api/history/{entry_id}", headers=ethan).status_code, 404)
+
+    def test_login_errors(self):
+        self.sign_up()
+        wrong = self.client.post("/api/login", json={"username": "marcus", "password": "nope-nope"})
+        right = self.client.post("/api/login", json={"username": "Marcus", "password": "password-one"})
+        bad = self.client.post("/api/register", json={"username": "x", "password": "short"})
+        expired = self.client.get("/api/history", headers={"Authorization": "Bearer made-up"})
+        self.assertEqual(wrong.status_code, 401)
+        self.assertEqual(right.status_code, 200)
+        self.assertEqual(bad.status_code, 422)
+        self.assertEqual(expired.status_code, 401)
+
+    def test_register_enforces_username_and_password_rules(self):
+        def error_for(username, password):
+            response = self.client.post("/api/register", json={"username": username, "password": password})
+            return response.status_code, response.json.get("error", "")
+
+        self.assertIn("too short (3/4", error_for("abc", "goodpass1")[1])
+        self.assertIn("too long (21/20", error_for("a" * 21, "goodpass1")[1])
+        self.assertIn("only use letters, numbers and _", error_for("marcus tan", "goodpass1")[1])
+        self.assertIn("only use letters, numbers and _", error_for("marcus@x", "goodpass1")[1])
+        self.assertIn("Password is too short (7/8", error_for("abcd", "p" * 7)[1])
+        self.assertIn("Password is too long (21/20", error_for("abcd", "p" * 21)[1])
+        self.assertIn("cannot contain spaces", error_for("abcd", "has space1")[1])
+        self.assertEqual(error_for("abcd", "p" * 8)[0], 200)          # 4-character username, 8-character password
+        self.assertEqual(error_for("marcus_tan", "p" * 20)[0], 200)   # 20-character password
+
+    def test_sign_up_rules_come_from_the_server(self):
+        rules = self.client.get("/api/account-rules").json
+        self.assertEqual(rules["min_username_length"], 4)
+        self.assertEqual(rules["max_password_length"], 20)
+        self.assertIn("4-20 characters. Letters, numbers and _ only", rules["username_rule"])
+        page = self.client.get("/").get_data(as_text=True)
+        self.assertIn("/api/account-rules", page)
+        self.assertNotIn("4-20 characters", page)                # not hard-coded in the page any more
+
+    def test_login_is_locked_after_five_wrong_passwords(self):
+        self.sign_up()
+        codes = [self.client.post("/api/login", json={"username": "marcus", "password": "wrong-pass"}).status_code
+                 for _ in range(5)]
+        self.assertEqual(codes, [401, 401, 401, 401, 429])
+        locked = self.client.post("/api/login", json={"username": "marcus", "password": "password-one"})
+        self.assertEqual(locked.status_code, 429)
+        self.assertIn("Too many failed attempts", locked.json["error"])
+
+    def test_change_password_and_delete_account(self):
+        auth = self.sign_up()
+        wrong = self.client.post("/api/account/password", json={"current": "nope-nope1", "new": "password-two"}, headers=auth)
+        short = self.client.post("/api/account/password", json={"current": "password-one", "new": "short"}, headers=auth)
+        good = self.client.post("/api/account/password", json={"current": "password-one", "new": "password-two"}, headers=auth)
+        self.assertEqual((wrong.status_code, short.status_code, good.status_code), (403, 422, 200))
+        relogin = self.client.post("/api/login", json={"username": "marcus", "password": "password-two"})
+        self.assertEqual(relogin.status_code, 200)
+        guest = self.client.post("/api/account/delete", json={"password": "password-two"})
+        self.assertEqual(guest.status_code, 403)
+        deleted = self.client.post("/api/account/delete", json={"password": "password-two"}, headers=auth)
+        self.assertEqual(deleted.status_code, 200)
+        gone = self.client.post("/api/login", json={"username": "marcus", "password": "password-two"})
+        self.assertEqual(gone.status_code, 401)
+        self.assertEqual(self.client.get("/api/history", headers=auth).status_code, 401)  # session ended
 
     def test_invalid_requests_return_client_errors(self):
         short = self.client.post("/api/parse", json={"query": "too short"})

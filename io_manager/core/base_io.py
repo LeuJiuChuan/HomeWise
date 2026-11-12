@@ -36,3 +36,23 @@ class BaseIO:
 
     def show_error(self, text: str):
         print(f"[x] {text}")
+
+    def choose_option(self, options: list[str]) -> str:
+        """Show a numbered menu and return the chosen number as text ('1'..'n').
+        Empty input gets a warning, anything else invalid gets an error, and it asks again.
+        Ctrl+C / end of input picks the last option (quit or back). Every menu uses this,
+        so adding an option means adding one word to a list (Open/Closed)."""
+        numbers = [str(number) for number in range(1, len(options) + 1)]
+        listed = ", ".join(numbers[:-1]) + " or " + numbers[-1]
+        while True:
+            print("\n" + "\n".join(f"{number}. {option}" for number, option in zip(numbers, options)))
+            choice = self.read_line(f"Choose 1-{numbers[-1]}: ")
+            if choice is None:
+                return numbers[-1]
+            choice = choice.strip()
+            if choice == "":
+                self.show_warning(f"No option entered. Please type {listed}.")
+                continue
+            if choice in numbers:
+                return choice
+            self.show_error(f"Please enter {listed}.")
