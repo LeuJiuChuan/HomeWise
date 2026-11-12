@@ -2,6 +2,7 @@
 
 from typing import Optional
 
+from ..alternatives import AlternativeTownAdvisor
 from ..confidence import ConfidenceCalculator
 from ..rules import (AchievableRule, AssessmentContext, BudgetUnrealisticRule, FlagRule,
                      InsufficientDataRule, LabelRule, LeaseAdvisoryRule, LowConfidenceRule,
@@ -25,6 +26,7 @@ class LogicManager:
         self._flag_rules = flag_rules if flag_rules is not None else [LeaseAdvisoryRule()]
         self._validator = CriteriaValidator()
         self._confidence = ConfidenceCalculator()
+        self._alternatives = AlternativeTownAdvisor()
 
     @staticmethod
     def default_label_rules() -> list[LabelRule]:
@@ -43,6 +45,24 @@ class LogicManager:
     def needs_relaxation(self, match_count: int) -> bool:
         """True when the result is empty or thin, so the binding constraint must be found."""
         return match_count < THIN_EVIDENCE_COUNT
+
+    # ------------------------------------------------------ alternatives ---
+
+    def needs_alternatives(self, label: str) -> bool:
+        """True for "Budget unrealistic" and "No matches": suggest other towns."""
+        return self._alternatives.needs_alternatives(label)
+
+    def alternative_searches(self, criteria: dict, all_towns) -> dict[str, dict]:
+        """{town: criteria} to search in every other town (same flat type, size, lease, budget)."""
+        return self._alternatives.searches(criteria, all_towns)
+
+    def pick_alternatives(self, candidates: list[dict], criteria: dict) -> list[dict]:
+        """From [{"town", "count", "median_price"}], the few towns with enough sales within budget."""
+        return self._alternatives.pick(candidates, criteria)
+
+    def alternatives_note(self, alternatives: list[dict]) -> Optional[str]:
+        """One line for the buyer listing the suggested towns, or None if there are none."""
+        return self._alternatives.note(alternatives)
 
     # ---------------------------------------------------------- decision ---
 
