@@ -22,7 +22,7 @@ GOOD_PARSE = {"towns": ["PUNGGOL"], "flat_types": ["4 ROOM"], "min_storey": None
 
 
 class MemoryCacheStore:
-    """Stands in for JsonCacheStore: no files, and remembers what was saved."""
+    """Stands in for PostgresCacheStore: no database, and remembers what was saved."""
 
     def __init__(self, data=None):
         self.data = dict(data or {})

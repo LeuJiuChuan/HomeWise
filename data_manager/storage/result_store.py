@@ -4,8 +4,8 @@ from typing import Optional
 
 
 class ResultStore(ABC):
-    """Interface for saved searches. main.py only talks to this type, so another
-    storage (e.g. a database) could be added later without changing main.py."""
+    """Interface for saved searches. The app only talks to this type
+    (PostgresResultStore keeps them in Supabase)."""
 
     @staticmethod
     def make_query_id(query: str) -> str:
@@ -23,7 +23,7 @@ class ResultStore(ABC):
 
     @abstractmethod
     def get_all(self) -> list[dict]:
-        """Every saved search, oldest first."""
+        """Every saved search, oldest first. Raises StorageError if they cannot be read."""
 
     @abstractmethod
     def update_note(self, query_id: str, note: str) -> Optional[str]:

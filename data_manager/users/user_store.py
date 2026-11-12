@@ -5,8 +5,11 @@ from data_manager.users.user import User
 
 
 class UserStore(ABC):
-    """Interface for user accounts. AuthService only talks to this type, so a
-    database version (e.g. MySqlUserStore) can replace the JSON one later."""
+    """Interface for user accounts. AuthService only talks to this type
+    (PostgresUserStore keeps them in Supabase; tests can pass their own).
+
+    get() raises StorageError when the database cannot be reached, so the
+    search helpers below raise it too; the other methods return an error message."""
 
     @abstractmethod
     def load(self) -> str:

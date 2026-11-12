@@ -4,6 +4,7 @@ from typing import Optional
 
 from app import App
 from config import AppConfig
+from data_manager import StorageError
 from io_manager import ConsoleIO, UserInterface
 
 
@@ -14,7 +15,7 @@ class CliApp(App):
         self._io = io or ConsoleIO()
 
     def _start(self) -> bool:
-        """Load data, cache and saved searches. False if the data could not be loaded."""
+        """Load the data and connect to Supabase. False if the data could not be loaded."""
         error = self.start()
         if error:
             self._io.show_error(error)
@@ -94,7 +95,10 @@ class CliApp(App):
                 continue
             if choice == "2":
                 wanted = self._io.prompt_past_filter()
-                self._io.show_past_results(self.history(**wanted))
+                try:
+                    self._io.show_past_results(self.history(**wanted))
+                except StorageError as error:
+                    self._io.show_error(str(error))
                 continue
             status = "retry"
             while status == "retry":
@@ -123,4 +127,6 @@ class CliApp(App):
             self._io.show_warning(warning)
         info = self.info()
         self._io.show_result(response["entry"]["result"], tuple(info["window"]))
+        if "save_error" in response:  # after the result, so it is the last thing the user sees
+            self._io.show_error(response["save_error"])
         return "done"

@@ -4,15 +4,16 @@ The base class creates the managers and owns the search workflow and its state;
 subclasses only decide how the app is hosted (``launch``).
 """
 
+import logging
 import threading
 from abc import ABC, abstractmethod
 from typing import Callable, Optional
 
 from ai_manager import AIManager, GeminiClient
 from config import AppConfig
-from data_manager import (CsvTransactionLoader, RelaxationAnalyser, ResultStore,
-                          SearchCriteria, StatsCalculator, StoreFactory, TransactionDataset)
-from data_manager.users import JsonUserStore, UserStore
+from data_manager import (CsvTransactionLoader, RelaxationAnalyser, ResultStore, SearchCriteria,
+                          StatsCalculator, StorageError, StoreFactory, TransactionDataset)
+from data_manager.users import UserStore
 from io_manager import ConsoleIO, Formatter
 from logic_manager import LogicManager
 from logic_manager.auth import AuthService
@@ -20,23 +21,26 @@ from logic_manager.auth import AuthService
 
 class App(ABC):
     """Managers are created from the config by default, or passed in so tests can
-    supply a FakeClient-backed AIManager or a store in a temp folder."""
+    supply a FakeClient-backed AIManager or stores backed by a fake database.
+
+    Past searches, accounts and the AI cache all live in Supabase. There is no local
+    fallback: when the database is unavailable, saving or reading past searches fails
+    with a message for the user instead."""
 
     def __init__(self, config: Optional[AppConfig] = None, ai: Optional[AIManager] = None,
                  logic: Optional[LogicManager] = None, store: Optional[ResultStore] = None,
                  loader: Optional[CsvTransactionLoader] = None,
                  users: Optional[UserStore] = None):
         self._config = config or AppConfig()
-        default_store, default_cache = None, None
-        if ai is None or store is None:
-            default_store, default_cache = StoreFactory.create(
-                self._config.results_path, self._config.cache_path)
+        default_store, default_cache, default_users = None, None, None
+        if ai is None or store is None or users is None:
+            default_store, default_cache, default_users = StoreFactory.create()
         self.ai = ai or AIManager(GeminiClient(), default_cache)
         self.logic = logic or LogicManager()
         self.store = store or default_store
         self.loader = loader or CsvTransactionLoader(self._config.data_path)
         self.calculator = StatsCalculator()
-        self.users = users or JsonUserStore(self._config.users_path)  # accounts in users.json
+        self.users = users or default_users  # accounts in Supabase
         self.auth = AuthService(self.users)
         self.current_user: Optional[str] = None  # set after log in; None = not signed in
         self._lock = threading.Lock()
@@ -44,6 +48,7 @@ class App(ABC):
         self._vocabulary: dict = {}
         self._window = ("", "")
         self.warnings: list[str] = []
+        self._database_ok = False
 
     @abstractmethod
     def launch(self) -> None:
@@ -58,17 +63,21 @@ class App(ABC):
         self._recent = dataset.recent(self._config.RECENT_MONTHS)
         self._window = self._recent.month_range()
         self._vocabulary = dataset.vocabulary()
-        for message in (self.ai.load_cache(), self.store.load(), self.users.load()):
+        problem = self.store.load()
+        self._database_ok = not problem
+        if problem:
+            # one clear message instead of one per table; each store retries on its own later
+            self.warnings.append(f"{problem} Logging in and past searches are unavailable "
+                                 "until the database can be reached.")
+            return None
+        for message in (self.users.load(), self.ai.load_cache()):
             if message:
                 self.warnings.append(message)
         return None
 
     def storage_label(self) -> str:
-        """Where saved searches are kept, e.g. 'Supabase database' or 'JSON files'."""
-        store = type(self.store).__name__
-        if store == "PostgresResultStore":
-            return "Supabase database"
-        return "JSON files (database not in use)"
+        """Where saved searches are kept, and whether the database answered at start-up."""
+        return "Supabase database" if self._database_ok else "Supabase database (not connected)"
 
     def info(self) -> dict:
         return {
@@ -101,7 +110,8 @@ class App(ABC):
     def search(self, query: str, criteria: dict,
                on_attempt: Optional[Callable[[int], None]] = None,
                username: Optional[str] = None) -> dict:
-        """Run a search. Signed-in users' searches are saved; guests' are shown but never saved."""
+        """Run a search. Signed-in users' searches are saved to Supabase; guests' are shown but
+        never saved. If saving fails, the result is still shown with a `save_error` message."""
         criteria, _, problem = self.logic.validate_criteria(criteria, self._vocabulary)
         if problem:
             return {"error": problem}
@@ -124,18 +134,28 @@ class App(ABC):
             # the username is part of the id, so the same query by two users gives two entries
             entry = {"query_id": ResultStore.make_query_id(f"{owner or 'guest'} {query}"), "query": query,
                      "criteria": criteria, "result": result}
-            saves = (self.store.save(entry), self.ai.save_cache()) if owner else (self.ai.save_cache(),)
-            warnings = [message for message in saves if message]
-            if owner:
-                linked = self.users.add_search(owner, entry["query_id"])
-                if linked:
-                    warnings.append(linked)
+            save_error = self._save_for(owner, entry) if owner else None
+            cache_error = self.ai.save_cache()
+            if cache_error:  # the cache only saves AI calls; the user does not need to act on it
+                logging.getLogger(__name__).warning(cache_error)
+        warnings = []
         if ai_error:
-            warnings.insert(0, f"AI analysis unavailable ({ai_error}). Showing the search figures only.")
-        return {"entry": self.present(entry), "warnings": warnings}
+            warnings.append(f"AI analysis unavailable ({ai_error}). Showing the search figures only.")
+        response = {"entry": self.present(entry), "warnings": warnings}
+        if save_error:
+            response["save_error"] = f"This search was not saved to your past searches. {save_error}"
+        return response
+
+    def _save_for(self, owner: str, entry: dict) -> Optional[str]:
+        """Save a signed-in user's search and link it to their account. Returns an error or None."""
+        try:
+            return self.store.save(entry) or self.users.add_search(owner, entry["query_id"])
+        except StorageError as error:
+            return str(error)
 
     def history(self, town: str, flat_type: str, username: Optional[str] = None) -> list[dict]:
-        """The signed-in user's own saved searches. Guests have none."""
+        """The signed-in user's own saved searches. Guests have none.
+        Raises StorageError (with a message for the user) if the database cannot be reached."""
         owner = username or self.current_user
         if not owner:
             return []
@@ -149,10 +169,13 @@ class App(ABC):
         """Delete one of the signed-in user's saved searches (never someone else's)."""
         owner = username or self.current_user
         with self._lock:
-            if not owner or query_id not in self.users.search_ids(owner):
-                return f"No saved search with id {query_id}."
-            error = self.store.delete(query_id)
-            return error or self.users.remove_search(owner, query_id)
+            try:
+                if not owner or query_id not in self.users.search_ids(owner):
+                    return f"No saved search with id {query_id}."
+                error = self.store.delete(query_id)
+                return error or self.users.remove_search(owner, query_id)
+            except StorageError as error:
+                return str(error)
 
     def register(self, username: str, password: str) -> tuple[Optional[str], Optional[str]]:
         """Create an account. Returns (username, None) or (None, error)."""
@@ -168,7 +191,10 @@ class App(ABC):
     def delete_account(self, username: str, password: str) -> Optional[str]:
         """Delete the account and all of its saved searches. Returns an error or None."""
         with self._lock:
-            query_ids = self.users.search_ids(username)
+            try:
+                query_ids = self.users.search_ids(username)
+            except StorageError as error:
+                return str(error)
             error = self.auth.delete_account(username, password)
             if error:
                 return error

@@ -7,7 +7,7 @@
   "functions": {
     "index.py": {
       "maxDuration": 300,
-      "excludeFiles": "{ci-images/**,tests/**,.github/**,Dockerfile,docker_entrypoint.py,data/app.log,data/results.json,data/ai_cache.json}"
+      "excludeFiles": "{ci-images/**,tests/**,.github/**,Dockerfile,docker_entrypoint.py,data/app.log}"
     }
   }
 }

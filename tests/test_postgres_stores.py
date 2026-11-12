@@ -3,75 +3,12 @@ No real database and no API key needed.
 
 Run only these tests: python -m tests.test_postgres_stores
 """
-import json
-import os
-import tempfile
 import unittest
 
-from data_manager import (JsonCacheStore, JsonResultStore, PostgresCacheStore, PostgresConnection,
-                          PostgresResultStore, StoreFactory)
-
-
-class FakeCursor:
-    def __init__(self, db):
-        self.db, self.rows, self.rowcount, self.description = db, [], 0, None
-
-    def __enter__(self): return self
-    def __exit__(self, *args): return False
-
-    def fetchall(self): return self.rows
-
-    def execute(self, sql, params=()):
-        db = self.db
-        if db.fail:
-            raise RuntimeError("db down")
-        s = " ".join(sql.split())
-        if s.startswith("CREATE TABLE"):
-            return
-        if "past_searches" in s:
-            self._past(s, params)
-        else:
-            self._cache(s, params)
-
-    def _past(self, s, params):
-        table = self.db.past
-        if s.startswith("INSERT"):
-            qid, text, criteria, result, note = params
-            old = table.get(qid) or {}
-            table[qid] = {"q": text, "c": criteria, "r": result, "n": note if note is not None else old.get("n")}
-        elif s.startswith("SELECT COUNT"):
-            self.rows, self.description = [(len(table),)], True
-        elif s.startswith("SELECT query_id"):
-            self.rows = [(k, v["q"], v["c"], v["r"], v["n"]) for k, v in table.items()]
-            self.description = True
-        elif s.startswith("UPDATE"):
-            note, qid = params
-            if qid in table:
-                table[qid]["n"] = note
-                self.rowcount = 1
-        elif s.startswith("DELETE"):
-            self.rowcount = 1 if table.pop(params[0], None) else 0
-
-    def _cache(self, s, params):
-        table = self.db.cache
-        if s.startswith("INSERT"):
-            table[params[0]] = params[1]
-        elif s.startswith("SELECT COUNT"):
-            self.rows, self.description = [(len(table),)], True
-        elif s.startswith("SELECT cache_key"):
-            self.rows, self.description = list(table.items()), True
-
-
-class FakeDb:
-    def __init__(self):
-        self.past, self.cache, self.fail = {}, {}, False
-
-    def cursor(self):
-        return FakeCursor(self)
-
-
-def connection(db):
-    return PostgresConnection("postgresql://fake", connect=lambda url: db)
+from data_manager import (PostgresCacheStore, PostgresConnection, PostgresResultStore, StorageError,
+                          StoreFactory)
+from data_manager.users import PostgresUserStore, User
+from tests.fake_db import FakeDb, connection
 
 
 def sample(qid="aaa", query="3 room in punggol"):
@@ -115,11 +52,24 @@ class PostgresResultStoreTests(unittest.TestCase):
         self.assertEqual(len(self.store.find(town="punggol")), 1)
         self.assertEqual(self.store.find(town="bishan"), [])
 
-    def test_database_down_gives_messages_not_crashes(self):
+    def test_database_down_fails_with_messages(self):
         self.db.fail = True
-        self.assertIn("Could not save", self.store.save(sample()))
-        self.assertEqual(self.store.get_all(), [])
+        self.assertIn("Could not save the search to the Supabase database", self.store.save(sample()))
         self.assertIn("Could not delete", self.store.delete("aaa"))
+        with self.assertRaises(StorageError) as raised:   # never an empty list that looks like "no searches"
+            self.store.get_all()
+        self.assertIn("Could not load past searches", str(raised.exception))
+        with self.assertRaises(StorageError):
+            self.store.find(town="punggol")
+
+    def test_table_is_created_once_the_database_comes_back(self):
+        db = FakeDb()
+        db.fail = True
+        store = PostgresResultStore(connection(db))
+        self.assertIn("Could not connect to the Supabase database", store.load())
+        db.fail = False
+        self.assertIsNone(store.save(sample()))
+        self.assertTrue(db.statements[0].startswith("CREATE TABLE IF NOT EXISTS past_searches"))
 
 
 class PostgresCacheStoreTests(unittest.TestCase):
@@ -147,56 +97,65 @@ class PostgresCacheStoreTests(unittest.TestCase):
         self.assertIn("Could not read", self.store.load()[1])
 
 
-class StoreFactoryTests(unittest.TestCase):
+class PostgresUserStoreTests(unittest.TestCase):
     def setUp(self):
-        folder = tempfile.mkdtemp()
-        self.results = os.path.join(folder, "results.json")
-        self.cache = os.path.join(folder, "ai_cache.json")
+        self.db = FakeDb()
+        self.store = PostgresUserStore(connection(self.db))
+        self.assertEqual(self.store.load(), "")
 
-    def test_no_url_uses_json(self):
-        results, cache = StoreFactory.create(self.results, self.cache, environ={})
-        self.assertIsInstance(results, JsonResultStore)
-        self.assertIsInstance(cache, JsonCacheStore)
+    def test_add_get_update_delete(self):
+        self.assertIsNone(self.store.add(User("marcus", "hash", "salt")))
+        self.assertIn("already taken", self.store.add(User("Marcus", "hash2", "salt2")))
+        user = self.store.get("MARCUS")
+        self.assertEqual((user.username, user.password_hash, user.searches), ("marcus", "hash", []))
+        self.assertIsNone(self.store.add_search("marcus", "q1"))
+        self.assertEqual(self.store.search_ids("marcus"), {"q1"})
+        self.assertIsNone(self.store.delete("marcus"))
+        self.assertIsNone(self.store.get("marcus"))
+        self.assertIn("No account", self.store.delete("marcus"))
 
-    def test_url_reachable_uses_database(self):
+    def test_database_down(self):
+        self.db.fail = True
+        self.assertIn("Could not create the account", self.store.add(User("marcus", "h", "s")))
+        with self.assertRaises(StorageError):
+            self.store.get("marcus")
+        with self.assertRaises(StorageError):
+            self.store.search_ids("marcus")
+
+
+class StoreFactoryTests(unittest.TestCase):
+    def test_always_uses_the_database(self):
         db = FakeDb()
-        results, cache = StoreFactory.create(self.results, self.cache,
-                                             environ={"DATABASE_URL": "postgresql://x"},
-                                             connect=lambda url: db)
+        results, cache, users = StoreFactory.create(environ={"DATABASE_URL": "postgresql://x"},
+                                                    connect=lambda url: db)
         self.assertIsInstance(results, PostgresResultStore)
         self.assertIsInstance(cache, PostgresCacheStore)
+        self.assertIsInstance(users, PostgresUserStore)
+        self.assertIsNone(results.save(sample()))
+        self.assertIn("aaa", db.past)
 
-    def test_unreachable_falls_back_to_json_with_a_warning(self):
+    def test_no_url_fails_with_a_clear_message(self):
+        results, cache, users = StoreFactory.create(environ={})
+        self.assertIn("DATABASE_URL is not set", results.load())
+        self.assertIn("DATABASE_URL is not set", results.save(sample()))
+        self.assertIn("DATABASE_URL is not set", cache.save({"k": {}}))
+        with self.assertRaises(StorageError):
+            results.get_all()
+        with self.assertRaises(StorageError):
+            users.get("marcus")
+
+    def test_unreachable_database_gives_a_warning(self):
         def broken(url):
             raise ConnectionError("refused")
-        results, cache = StoreFactory.create(self.results, self.cache,
-                                             environ={"DATABASE_URL": "postgresql://x"}, connect=broken)
-        self.assertIsInstance(results, JsonResultStore)
-        self.assertIsInstance(cache, JsonCacheStore)
-        self.assertIn("Using the JSON files instead", results.load())
-        self.assertIsNone(results.save(sample()))
+        results, _, _ = StoreFactory.create(environ={"DATABASE_URL": "postgresql://x"}, connect=broken)
+        self.assertIn("Could not connect to the Supabase database (refused)", results.load())
+        self.assertIn("refused", results.save(sample()))
 
-    def test_existing_json_is_copied_in_on_first_use(self):
-        with open(self.results, "w") as file:
-            json.dump([sample("aaa"), sample("bbb", "second")], file)
-        with open(self.cache, "w") as file:
-            json.dump({"k1": {"x": 1}}, file)
-        db = FakeDb()
-        results, cache = StoreFactory.create(self.results, self.cache,
-                                             environ={"DATABASE_URL": "postgresql://x"},
-                                             connect=lambda url: db)
-        self.assertEqual(len(results.get_all()), 2)
-        self.assertEqual(cache.load()[0], {"k1": {"x": 1}})
-
-    def test_import_does_not_repeat_when_tables_have_data(self):
-        db = FakeDb()
-        env = {"DATABASE_URL": "postgresql://x"}
-        StoreFactory.create(self.results, self.cache, environ=env, connect=lambda url: db)
-        PostgresResultStore(connection(db)).save(sample("ccc"))
-        with open(self.results, "w") as file:
-            json.dump([sample("old")], file)
-        results, _ = StoreFactory.create(self.results, self.cache, environ=env, connect=lambda url: db)
-        self.assertEqual([e["query_id"] for e in results.get_all()], ["ccc"])
+    def test_connection_is_not_opened_until_used(self):
+        opened = []
+        PostgresConnection("postgresql://x", connect=lambda url: opened.append(url))
+        StoreFactory.create(environ={"DATABASE_URL": "postgresql://x"}, connect=lambda url: opened.append(url))
+        self.assertEqual(opened, [])
 
 
 if __name__ == "__main__":
