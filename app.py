@@ -12,8 +12,10 @@ from ai_manager import AIManager, GeminiClient
 from config import AppConfig
 from data_manager import (CsvTransactionLoader, RelaxationAnalyser, ResultStore,
                           SearchCriteria, StatsCalculator, StoreFactory, TransactionDataset)
+from data_manager.users import JsonUserStore, UserStore
 from io_manager import ConsoleIO, Formatter
 from logic_manager import LogicManager
+from logic_manager.auth import AuthService
 
 
 class App(ABC):
@@ -22,7 +24,8 @@ class App(ABC):
 
     def __init__(self, config: Optional[AppConfig] = None, ai: Optional[AIManager] = None,
                  logic: Optional[LogicManager] = None, store: Optional[ResultStore] = None,
-                 loader: Optional[CsvTransactionLoader] = None):
+                 loader: Optional[CsvTransactionLoader] = None,
+                 users: Optional[UserStore] = None):
         self._config = config or AppConfig()
         default_store, default_cache = None, None
         if ai is None or store is None:
@@ -33,6 +36,9 @@ class App(ABC):
         self.store = store or default_store
         self.loader = loader or CsvTransactionLoader(self._config.data_path)
         self.calculator = StatsCalculator()
+        self.users = users or JsonUserStore(self._config.users_path)  # accounts in users.json
+        self.auth = AuthService(self.users)
+        self.current_user: Optional[str] = None  # set after log in; None = not signed in
         self._lock = threading.Lock()
         self._recent = None
         self._vocabulary: dict = {}
@@ -52,7 +58,7 @@ class App(ABC):
         self._recent = dataset.recent(self._config.RECENT_MONTHS)
         self._window = self._recent.month_range()
         self._vocabulary = dataset.vocabulary()
-        for message in (self.ai.load_cache(), self.store.load()):
+        for message in (self.ai.load_cache(), self.store.load(), self.users.load()):
             if message:
                 self.warnings.append(message)
         return None
@@ -112,10 +118,15 @@ class App(ABC):
             result = self.logic.assess_result(criteria, stats, relaxation, analysis)
             result["comparables"] = comparables
             result["listings"] = listings
-            entry = {"query_id": ResultStore.make_query_id(query), "query": query,
+            owner = f"{self.current_user} " if self.current_user else ""  # same query, different users: separate entries
+            entry = {"query_id": ResultStore.make_query_id(owner + query), "query": query,
                      "criteria": criteria, "result": result}
             warnings = [message for message in
                         (self.store.save(entry), self.ai.save_cache()) if message]
+            if self.current_user:
+                linked = self.users.add_search(self.current_user, entry["query_id"])
+                if linked:
+                    warnings.append(linked)
         if ai_error:
             warnings.insert(0, f"AI analysis unavailable ({ai_error}). Showing the search figures only.")
         return {"entry": self.present(entry), "warnings": warnings}
@@ -123,6 +134,9 @@ class App(ABC):
     def history(self, town: str, flat_type: str) -> list[dict]:
         with self._lock:
             entries = self.store.find(town=town.strip(), flat_type=flat_type.strip())
+            if self.current_user:  # signed in: only this user's own saved searches
+                mine = self.users.search_ids(self.current_user)
+                entries = [entry for entry in entries if entry.get("query_id") in mine]
         return [self.present(entry) for entry in reversed(entries)]
 
     def delete(self, query_id: str) -> Optional[str]:

@@ -4,6 +4,7 @@ Layer 1 of the pipeline. All print() and input() calls in the project live here.
 It formats results but never decides anything about them.
 
 Folder layout:
+    auth/        AuthIO            - log in / register screens
     core/        BaseIO            - constants, read_line, show_message / show_warning / show_error
     progress/    ProgressIndicator - animated 'Loading...' line on a background thread
     formatting/  Formatter         - money, criteria lines, criteria summary (no printing)
@@ -14,6 +15,7 @@ Folder layout:
     console_io.py ConsoleIO        - combines all of the above; what main.py uses
 """
 
+from .auth.auth_io import AuthIO
 from .console_io import ConsoleIO
 from .core.base_io import BaseIO
 from .formatting.formatter import Formatter

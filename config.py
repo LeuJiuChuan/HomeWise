@@ -14,6 +14,7 @@ class AppConfig:
         self.data_path = os.environ.get("HDB_DATA_PATH", os.path.join(self.data_dir, "resale_flat_prices.csv"))
         self.results_path = os.path.join(self.data_dir, "results.json")
         self.cache_path = os.path.join(self.data_dir, "ai_cache.json")
+        self.users_path = os.path.join(self.data_dir, "users.json")
         self.log_path = os.path.join(self.data_dir, "app.log")
 
     def setup_logging(self):
