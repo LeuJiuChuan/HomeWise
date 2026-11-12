@@ -22,6 +22,27 @@ class CliApp(App):
             self._io.show_warning(warning)
         return True
 
+    def _sign_in(self) -> bool:
+        """Account menu: log in or register. True once a user is signed in, False to quit."""
+        while True:
+            choice = self._io.get_account_choice()
+            if choice == "3":
+                return False
+            details = self._io.prompt_login() if choice == "1" else self._io.prompt_registration()
+            if details is None:
+                continue  # cancelled, back to the account menu
+            username, password = details
+            if choice == "1":
+                user, error = self.auth.login(username, password)
+            else:
+                user, error = self.auth.register(username, password)
+            if error:
+                self._io.show_error(error)
+                continue
+            self.current_user = user.username
+            self._io.show_logged_in(user.username, new_account=(choice == "2"))
+            return True
+
     def launch(self) -> None:
         """Load search data, then handle new searches, saved searches and quitting."""
         self._config.setup_logging()
@@ -30,6 +51,9 @@ class CliApp(App):
         info = self.info()
         self._io.show_welcome(tuple(info["window"]), info["record_count"])
         self._io.show_message(f"Saving searches to: {info['storage']}")
+        if not self._sign_in():
+            self._io.show_message("Goodbye.")
+            return
         while True:
             choice = self._io.get_menu_choice()
             if choice == "3":
