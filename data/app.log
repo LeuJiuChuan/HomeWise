@@ -263,3 +263,112 @@
 2026-11-11 19:58:57,045 httpx INFO HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent "HTTP/1.1 404 Not Found"
 2026-11-11 19:58:57,053 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 19:58:57] "POST /api/search HTTP/1.1" 200 -
 2026-11-11 19:58:57,067 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 19:58:57] "GET /api/history?town=&flat_type= HTTP/1.1" 200 -
+2026-11-11 21:45:54,260 werkzeug INFO WARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.
+ * Running on http://127.0.0.1:8000
+2026-11-11 21:45:54,261 werkzeug INFO Press CTRL+C to quit
+2026-11-11 21:48:24,581 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 21:48:24] "GET / HTTP/1.1" 200 -
+2026-11-11 21:48:25,824 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 21:48:25] "GET /favicon.ico HTTP/1.1" 404 -
+2026-11-11 21:48:33,694 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 21:48:33] "GET /api/info HTTP/1.1" 200 -
+2026-11-11 21:48:33,842 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 21:48:33] "GET /api/history?town=&flat_type= HTTP/1.1" 200 -
+2026-11-11 21:49:18,541 google_genai.models INFO AFC is enabled with max remote calls: 10.
+2026-11-11 21:49:19,465 httpx INFO HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent "HTTP/1.1 503 Service Unavailable"
+2026-11-11 21:49:19,468 ai_manager WARNING AI attempt 1/3 failed: Gemini API error: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}
+2026-11-11 21:49:24,308 google_genai.models INFO AFC is enabled with max remote calls: 10.
+2026-11-11 21:49:26,301 httpx INFO HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent "HTTP/1.1 200 OK"
+2026-11-11 21:49:26,313 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 21:49:26] "POST /api/parse HTTP/1.1" 200 -
+2026-11-11 21:49:32,360 google_genai.models INFO AFC is enabled with max remote calls: 10.
+2026-11-11 21:49:34,108 httpx INFO HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent "HTTP/1.1 200 OK"
+2026-11-11 21:49:34,126 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 21:49:34] "POST /api/search HTTP/1.1" 200 -
+2026-11-11 21:49:34,179 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 21:49:34] "GET /api/history?town=&flat_type= HTTP/1.1" 200 -
+2026-11-11 21:50:28,688 google_genai.models INFO AFC is enabled with max remote calls: 10.
+2026-11-11 21:50:29,861 httpx INFO HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent "HTTP/1.1 200 OK"
+2026-11-11 21:50:29,872 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 21:50:29] "POST /api/parse HTTP/1.1" 200 -
+2026-11-11 21:50:34,523 google_genai.models INFO AFC is enabled with max remote calls: 10.
+2026-11-11 21:50:34,809 httpx INFO HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent "HTTP/1.1 404 Not Found"
+2026-11-11 21:50:36,729 google_genai.models INFO AFC is enabled with max remote calls: 10.
+2026-11-11 21:50:37,082 httpx INFO HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent "HTTP/1.1 404 Not Found"
+2026-11-11 21:50:38,987 google_genai.models INFO AFC is enabled with max remote calls: 10.
+2026-11-11 21:50:39,270 httpx INFO HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent "HTTP/1.1 404 Not Found"
+2026-11-11 21:50:41,121 google_genai.models INFO AFC is enabled with max remote calls: 10.
+2026-11-11 21:50:42,954 httpx INFO HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent "HTTP/1.1 503 Service Unavailable"
+2026-11-11 21:50:42,955 ai_manager WARNING AI attempt 1/3 failed: Gemini API error: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}
+2026-11-11 21:50:47,810 google_genai.models INFO AFC is enabled with max remote calls: 10.
+2026-11-11 21:50:49,900 httpx INFO HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent "HTTP/1.1 200 OK"
+2026-11-11 21:50:49,919 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 21:50:49] "POST /api/search HTTP/1.1" 200 -
+2026-11-11 21:50:49,953 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 21:50:49] "GET /api/history?town=&flat_type= HTTP/1.1" 200 -
+2026-11-11 21:52:45,726 google_genai.models INFO AFC is enabled with max remote calls: 10.
+2026-11-11 21:52:47,391 httpx INFO HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent "HTTP/1.1 200 OK"
+2026-11-11 21:52:47,402 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 21:52:47] "POST /api/parse HTTP/1.1" 200 -
+2026-11-11 21:52:52,095 google_genai.models INFO AFC is enabled with max remote calls: 10.
+2026-11-11 21:52:52,426 httpx INFO HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent "HTTP/1.1 404 Not Found"
+2026-11-11 21:52:54,308 google_genai.models INFO AFC is enabled with max remote calls: 10.
+2026-11-11 21:52:54,625 httpx INFO HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent "HTTP/1.1 404 Not Found"
+2026-11-11 21:52:56,508 google_genai.models INFO AFC is enabled with max remote calls: 10.
+2026-11-11 21:52:56,809 httpx INFO HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent "HTTP/1.1 404 Not Found"
+2026-11-11 21:52:58,726 google_genai.models INFO AFC is enabled with max remote calls: 10.
+2026-11-11 21:53:00,692 httpx INFO HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent "HTTP/1.1 200 OK"
+2026-11-11 21:53:00,710 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 21:53:00] "POST /api/search HTTP/1.1" 200 -
+2026-11-11 21:53:00,727 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 21:53:00] "GET /api/history?town=&flat_type= HTTP/1.1" 200 -
+2026-11-11 21:53:12,359 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 21:53:12] "POST /api/parse HTTP/1.1" 200 -
+2026-11-11 21:53:16,773 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 21:53:16] "POST /api/search HTTP/1.1" 200 -
+2026-11-11 21:53:16,785 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 21:53:16] "GET /api/history?town=&flat_type= HTTP/1.1" 200 -
+2026-11-11 21:58:42,662 ai_manager WARNING AI attempt 1/3 failed: down
+2026-11-11 21:58:42,662 ai_manager WARNING AI attempt 2/3 failed: down
+2026-11-11 21:58:42,663 ai_manager WARNING AI attempt 3/3 failed: down
+2026-11-11 21:58:42,664 ai_manager WARNING AI attempt 1/3 failed: response was not valid JSON
+2026-11-11 22:04:33,487 ai_manager WARNING AI attempt 1/3 failed: down
+2026-11-11 22:04:33,488 ai_manager WARNING AI attempt 2/3 failed: down
+2026-11-11 22:04:33,488 ai_manager WARNING AI attempt 3/3 failed: down
+2026-11-11 22:04:33,489 ai_manager WARNING AI attempt 1/3 failed: response was not valid JSON
+2026-11-11 22:16:12,032 werkzeug INFO WARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.
+ * Running on http://127.0.0.1:8000
+2026-11-11 22:16:12,032 werkzeug INFO Press CTRL+C to quit
+2026-11-11 22:16:33,386 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 22:16:33] "GET / HTTP/1.1" 304 -
+2026-11-11 22:16:34,256 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 22:16:34] "GET /api/info HTTP/1.1" 200 -
+2026-11-11 22:16:34,662 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 22:16:34] "GET /api/history?town=&flat_type= HTTP/1.1" 200 -
+2026-11-11 22:17:34,785 ai_manager WARNING AI attempt 1/3 failed: GEMINI_API_KEY is not set.
+2026-11-11 22:17:37,786 ai_manager WARNING AI attempt 2/3 failed: GEMINI_API_KEY is not set.
+2026-11-11 22:17:43,787 ai_manager WARNING AI attempt 3/3 failed: GEMINI_API_KEY is not set.
+2026-11-11 22:17:43,794 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 22:17:43] "POST /api/parse HTTP/1.1" 422 -
+2026-11-11 22:19:32,009 werkzeug INFO WARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.
+ * Running on http://127.0.0.1:8000
+2026-11-11 22:19:32,009 werkzeug INFO Press CTRL+C to quit
+2026-11-11 22:19:43,400 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 22:19:43] "GET / HTTP/1.1" 304 -
+2026-11-11 22:19:44,306 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 22:19:44] "GET /api/info HTTP/1.1" 200 -
+2026-11-11 22:19:44,738 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 22:19:44] "GET /api/history?town=&flat_type= HTTP/1.1" 200 -
+2026-11-11 22:20:44,208 ai_manager WARNING AI attempt 1/3 failed: GEMINI_API_KEY is not set.
+2026-11-11 22:20:47,209 ai_manager WARNING AI attempt 2/3 failed: GEMINI_API_KEY is not set.
+2026-11-11 22:20:53,210 ai_manager WARNING AI attempt 3/3 failed: GEMINI_API_KEY is not set.
+2026-11-11 22:20:53,220 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 22:20:53] "POST /api/parse HTTP/1.1" 422 -
+2026-11-11 22:22:09,475 werkzeug INFO WARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.
+ * Running on http://127.0.0.1:8000
+2026-11-11 22:22:09,475 werkzeug INFO Press CTRL+C to quit
+2026-11-11 22:22:14,395 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 22:22:14] "GET / HTTP/1.1" 304 -
+2026-11-11 22:22:15,290 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 22:22:15] "GET /api/info HTTP/1.1" 200 -
+2026-11-11 22:22:15,714 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 22:22:15] "GET /api/history?town=&flat_type= HTTP/1.1" 200 -
+2026-11-11 22:22:47,533 google_genai.models INFO AFC is enabled with max remote calls: 10.
+2026-11-11 22:22:58,120 httpx INFO HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent "HTTP/1.1 200 OK"
+2026-11-11 22:22:58,133 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 22:22:58] "POST /api/parse HTTP/1.1" 200 -
+2026-11-11 22:23:04,651 google_genai.models INFO AFC is enabled with max remote calls: 10.
+2026-11-11 22:23:11,845 httpx INFO HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent "HTTP/1.1 200 OK"
+2026-11-11 22:23:13,085 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 22:23:13] "POST /api/search HTTP/1.1" 200 -
+2026-11-11 22:23:13,146 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 22:23:13] "GET /api/history?town=&flat_type= HTTP/1.1" 200 -
+2026-11-11 22:24:07,813 google_genai.models INFO AFC is enabled with max remote calls: 10.
+2026-11-11 22:24:17,256 httpx INFO HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent "HTTP/1.1 200 OK"
+2026-11-11 22:24:17,270 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 22:24:17] "POST /api/parse HTTP/1.1" 200 -
+2026-11-11 22:24:22,711 google_genai.models INFO AFC is enabled with max remote calls: 10.
+2026-11-11 22:24:27,631 httpx INFO HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent "HTTP/1.1 503 Service Unavailable"
+2026-11-11 22:24:27,632 ai_manager WARNING AI attempt 1/3 failed: Gemini API error: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}
+2026-11-11 22:24:32,701 google_genai.models INFO AFC is enabled with max remote calls: 10.
+2026-11-11 22:24:40,120 httpx INFO HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent "HTTP/1.1 503 Service Unavailable"
+2026-11-11 22:24:40,122 ai_manager WARNING AI attempt 2/3 failed: Gemini API error: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}
+2026-11-11 22:24:48,167 google_genai.models INFO AFC is enabled with max remote calls: 10.
+2026-11-11 22:24:56,088 httpx INFO HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent "HTTP/1.1 503 Service Unavailable"
+2026-11-11 22:24:56,090 ai_manager WARNING AI attempt 3/3 failed: Gemini API error: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}
+2026-11-11 22:24:57,330 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 22:24:57] "POST /api/search HTTP/1.1" 200 -
+2026-11-11 22:24:57,353 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 22:24:57] "GET /api/history?town=&flat_type= HTTP/1.1" 200 -
+2026-11-11 22:33:07,529 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 22:33:07] "POST /api/parse HTTP/1.1" 200 -
+2026-11-11 22:33:12,247 google_genai.models INFO AFC is enabled with max remote calls: 10.
+2026-11-11 22:33:14,129 httpx INFO HTTP Request: POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent "HTTP/1.1 200 OK"
+2026-11-11 22:33:15,337 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 22:33:15] "POST /api/search HTTP/1.1" 200 -
+2026-11-11 22:33:15,365 werkzeug INFO 127.0.0.1 - - [11/Nov/2026 22:33:15] "GET /api/history?town=&flat_type= HTTP/1.1" 200 -

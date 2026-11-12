@@ -52,6 +52,35 @@
     ],
     "reasoning": "The search parameters are overly restrictive, yielding zero transactions in the past 12 months. Adjusting price ceilings, floor area, or location criteria will be necessary to find viable HDB resale options."
   },
+  "1aeeda8310be3daabdae00bbdfb2a8da450d7dccbbe5bd1d972fdb8cf7b5c171": {
+    "binding_constraint": {
+      "criterion": "storey",
+      "explanation": "The storey range is explicitly marked as a firm criterion restricted to 9.0, limiting the results."
+    },
+    "confidence": 0.85,
+    "cons": [
+      {
+        "figure": "303000 in 2026-09",
+        "point": "Recent sales feature a transaction sitting below the median resale price."
+      },
+      {
+        "figure": "10 room",
+        "point": "Unresolved criteria items present in the search parameters."
+      }
+    ],
+    "profile_summary": "Analysis of 5022 completed transactions matching the storey criteria of 9.0 and a minimum lease of 30.0 years, with a median resale price of 625000.",
+    "pros": [
+      {
+        "figure": "6382",
+        "point": "Reasonable median price per square meter relative to overall market statistics."
+      },
+      {
+        "figure": "5022",
+        "point": "Ample transaction volume found matching the criteria."
+      }
+    ],
+    "reasoning": "The search yields a robust count of 5022 results with clear central tendencies. Although there are unresolved criteria like '10 room', the strict application of storey and lease limits provides reliable comparative statistics for buyers within these exact parameters."
+  },
   "20e1f9c0785d4298b87e9b718fd022ae9107eb86a7f236cb9ac85fd079019a16": {
     "firm": [
       "town",
@@ -114,6 +143,53 @@
       }
     ]
   },
+  "37798271ac96001ac6fbdba307d1e581828566517d99d4c764b08000a9f79c47": {
+    "firm": [
+      "storey",
+      "lease"
+    ],
+    "flat_types": [],
+    "max_area": null,
+    "max_price": null,
+    "max_storey": 9,
+    "min_area": null,
+    "min_lease_years": 30,
+    "min_price": null,
+    "min_storey": 9,
+    "towns": [],
+    "unresolved": [
+      "10 room"
+    ]
+  },
+  "4e3671f6cdacb3be025e41a54aa393135c2094a527669c6f4da1daffffe9d613": {
+    "binding_constraint": {
+      "criterion": "town",
+      "explanation": "Filtering by town (BUKIT TIMAH) alongside 5 ROOM and max_price of 700000.0 results in zero matches."
+    },
+    "confidence": 0.9,
+    "cons": [
+      {
+        "figure": "1107500 median price",
+        "point": "Strict price limit excludes higher-priced options in the area."
+      },
+      {
+        "figure": "0 count",
+        "point": "Current strict criteria yield no matching transactions."
+      }
+    ],
+    "profile_summary": "The buyer searched for 5 ROOM HDB resale flats in BUKIT TIMAH with a maximum price of 700000.0 over the last 12 months, yielding 0 completed transactions.",
+    "pros": [
+      {
+        "figure": "2193 matches",
+        "point": "Relaxing the town restriction increases potential matches significantly."
+      },
+      {
+        "figure": "490000 median price",
+        "point": "Relaxing the price constraint yields matches with a lower median price."
+      }
+    ],
+    "reasoning": "The search parameters are overly restrictive for the chosen town and flat type combination, resulting in zero transactions. Relaxing the town or price criteria provides sufficient historical data for comparative analysis."
+  },
   "508c6d5f0dfaeaea11d1db724eafa856e147c24ef17c2f1cca93cc00d35a0afa": {
     "binding_constraint": {
       "criterion": "town",
@@ -155,6 +231,29 @@
       }
     ]
   },
+  "5dd13bddf7a7b563ba11bed0507896f7938371befed3b60340c96e0076a43e44": {
+    "firm": [
+      "flat_type",
+      "storey",
+      "lease",
+      "town",
+      "floor_area"
+    ],
+    "flat_types": [
+      "5 ROOM"
+    ],
+    "max_area": null,
+    "max_price": null,
+    "max_storey": 10,
+    "min_area": 400.0,
+    "min_lease_years": 50,
+    "min_price": null,
+    "min_storey": 10,
+    "towns": [
+      "SENGKANG"
+    ],
+    "unresolved": []
+  },
   "62c4d4dceb20104029f6551d6ff88db6c4a2201a3f6522e4b30bd36f43ecfde0": {
     "binding_constraint": {
       "criterion": "none",
@@ -184,6 +283,29 @@
     ],
     "reasoning": "With 588 transactions found, the dataset provides a statistically solid basis for evaluating 4 ROOM flats in WOODLANDS meeting the specified price, area, lease, and storey thresholds. The price range spans from $500,000 to $758,000 with a median of $568,944, offering a clear market picture for this segment."
   },
+  "685b01af33feed7b7bf422aaa8b0fcf903d1318c650c49c63cad15c6322ab15c": {
+    "firm": [
+      "town",
+      "flat_type",
+      "storey",
+      "floor_area",
+      "price"
+    ],
+    "flat_types": [
+      "5 ROOM"
+    ],
+    "max_area": null,
+    "max_price": 700000,
+    "max_storey": null,
+    "min_area": 400,
+    "min_lease_years": null,
+    "min_price": 700000,
+    "min_storey": 10,
+    "towns": [
+      "PUNGGOL"
+    ],
+    "unresolved": []
+  },
   "71352af123bb34764925f3e0667f6c4333388a06ee7db328e1ebdeedd1009850": {
     "firm": [
       "town",
@@ -209,6 +331,27 @@
     "min_storey": 4,
     "towns": [
       "TAMPINES"
+    ],
+    "unresolved": []
+  },
+  "7d2cb55ea9dfaa258c42a526b465a941cb4d69cc83c1da722b4463a97f8f5a32": {
+    "firm": [
+      "town",
+      "flat_type",
+      "price"
+    ],
+    "flat_types": [
+      "5 ROOM"
+    ],
+    "max_area": null,
+    "max_price": 700000,
+    "max_storey": null,
+    "min_area": null,
+    "min_lease_years": null,
+    "min_price": null,
+    "min_storey": null,
+    "towns": [
+      "BUKIT TIMAH"
     ],
     "unresolved": []
   },
@@ -318,6 +461,27 @@
     ],
     "unresolved": []
   },
+  "97aa8d9d5600130f87978e6e6e445e104803350a83933abfae8688ec02b23b45": {
+    "firm": [
+      "town",
+      "flat_type",
+      "lease"
+    ],
+    "flat_types": [
+      "3 ROOM"
+    ],
+    "max_area": null,
+    "max_price": null,
+    "max_storey": null,
+    "min_area": null,
+    "min_lease_years": 50,
+    "min_price": null,
+    "min_storey": null,
+    "towns": [
+      "TOA PAYOH"
+    ],
+    "unresolved": []
+  },
   "98458eb15a3333a201d047d5964600bcd56514337186203e36778adee6cf4d9c": {
     "binding_constraint": {
       "criterion": "none",
@@ -372,6 +536,27 @@
     ],
     "unresolved": []
   },
+  "a7b9e258c7967638336ef828996de8c8d5803afb8e81a07ab37780b017f583be": {
+    "binding_constraint": {
+      "criterion": "price",
+      "explanation": "Setting the price constraint to exactly 700000.0 results in zero matches, whereas relaxing other constraints like floor_area yields matches."
+    },
+    "confidence": 0.2,
+    "cons": [
+      {
+        "figure": "0",
+        "point": "Strict price criteria resulted in zero matches"
+      }
+    ],
+    "profile_summary": "The search for 5 ROOM flats in PUNGGOL on storeys 10 and above with a floor area of at least 400.0 sqm and a price of 700000.0 yielded 0 matches.",
+    "pros": [
+      {
+        "figure": "700000",
+        "point": "Relaxing the floor area constraint allows matches with a median price of 700000"
+      }
+    ],
+    "reasoning": "The search parameters are too restrictive, particularly the price filter combined with other firm criteria, resulting in no transactions found. However, relaxing the floor area constraint shows that 4 matches become available with a median price of 700000."
+  },
   "b713e29d49141bf6276c0b9f4c780e5452afc0ce58f9d42b7208f0362342b68b": {
     "firm": [
       "town",
@@ -423,6 +608,60 @@
       "HOUGANG"
     ],
     "unresolved": []
+  },
+  "e310c081fafa6222dd128985e651f1d6088a38e5871c2159addbd4c452fc0886": {
+    "binding_constraint": {
+      "criterion": "lease",
+      "explanation": "The minimum lease remaining of 50.0 years acts as a firm constraint restricting eligible older flats, though 146 matches are still found."
+    },
+    "confidence": 0.9,
+    "cons": [
+      {
+        "figure": "2026-09 at $805,000",
+        "point": "Recent sales sit above the median price"
+      },
+      {
+        "figure": "$945,000",
+        "point": "Maximum price reaches a high threshold"
+      }
+    ],
+    "profile_summary": "146 3 ROOM transactions in TOA PAYOH with at least 50.0 years of lease remaining were found, with a median price of $737,500 and median floor area of 68.0 sqm.",
+    "pros": [
+      {
+        "figure": "$737,500",
+        "point": "Median price provides affordability reference below the maximum observed price"
+      },
+      {
+        "figure": "91.5 years",
+        "point": "Strong remaining lease compared to the minimum criteria"
+      }
+    ],
+    "reasoning": "The search yields a solid sample of 146 transactions matching the criteria in TOA PAYOH for 3 ROOM flats with a minimum lease of 50.0 years. Prices show a wide spread up to $945,000 with recent sales reflecting higher ends of the market, providing reliable data for analysis."
+  },
+  "ecbd8540ad2fcecf1f9f093a82aa30ea21491bffaaf9d60bcf392422794357a2": {
+    "binding_constraint": {
+      "criterion": "storey",
+      "explanation": "The storey criterion strictly limits matches to 10.0, yielding 0 results, whereas relaxing other rigid criteria like floor area still yields no matches due to storey constraints."
+    },
+    "confidence": 0.2,
+    "cons": [
+      {
+        "figure": "0",
+        "point": "Total matches found for current strict criteria"
+      },
+      {
+        "figure": "119",
+        "point": "Matches when floor area constraint is relaxed"
+      }
+    ],
+    "profile_summary": "Search for 5 ROOM flats in SENGKANG with floor area between 400.0 and null sqm, lease at least 50.0 years, and storey exactly 10.0 yielded 0 matches.",
+    "pros": [
+      {
+        "figure": "720000",
+        "point": "Relaxing the floor area constraint yields matches with a median price"
+      }
+    ],
+    "reasoning": "The strict storey and other combined criteria resulted in zero transactions in the last 12 months, limiting the reliability of specific cross-filters, though relaxing floor area provides a baseline of 119 matches."
   },
   "ed3648d5e2a323cc0763b9e389c67f4f8a47907b67c3cb45880646152ba590d6": {
     "binding_constraint": {
