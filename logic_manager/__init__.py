@@ -11,6 +11,8 @@ Part 2 (OOP) version. Folder layout (one class per file):
             criteria_validator.py            CriteriaValidator
         confidence/
             confidence_calculator.py         ConfidenceCalculator
+        alternatives/
+            alternative_town_advisor.py      AlternativeTownAdvisor (other towns to suggest)
         rules/
             context/
                 assessment_context.py        AssessmentContext
@@ -34,9 +36,11 @@ Everything is re-exported here, so `from logic_manager import LogicManager` stil
 """
 
 from .settings import (EVIDENCE_FULL_COUNT, HIGH_CONFIDENCE, LEASE_ADVISORY_YEARS,
-                       LOW_CONFIDENCE, THIN_EVIDENCE_COUNT, WELL_SUPPORTED_COUNT)
+                       LOW_CONFIDENCE, MAX_ALTERNATIVE_TOWNS, THIN_EVIDENCE_COUNT,
+                       WELL_SUPPORTED_COUNT)
 from .validation import CriteriaValidator
 from .confidence import ConfidenceCalculator
+from .alternatives import AlternativeTownAdvisor
 from .rules import (AchievableRule, AssessmentContext, BudgetUnrealisticRule, FlagRule,
                     InsufficientDataRule, LabelRule, LeaseAdvisoryRule, LowConfidenceRule,
                     NoMatchesRule, Rule, TightButViableRule)
@@ -44,8 +48,8 @@ from .manager import LogicManager
 
 __all__ = [
     "THIN_EVIDENCE_COUNT", "WELL_SUPPORTED_COUNT", "EVIDENCE_FULL_COUNT",
-    "HIGH_CONFIDENCE", "LOW_CONFIDENCE", "LEASE_ADVISORY_YEARS",
-    "CriteriaValidator", "ConfidenceCalculator", "AssessmentContext",
+    "HIGH_CONFIDENCE", "LOW_CONFIDENCE", "LEASE_ADVISORY_YEARS", "MAX_ALTERNATIVE_TOWNS",
+    "CriteriaValidator", "ConfidenceCalculator", "AlternativeTownAdvisor", "AssessmentContext",
     "Rule", "LabelRule", "FlagRule",
     "BudgetUnrealisticRule", "NoMatchesRule", "InsufficientDataRule",
     "LowConfidenceRule", "AchievableRule", "TightButViableRule", "LeaseAdvisoryRule",

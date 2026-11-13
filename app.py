@@ -128,6 +128,13 @@ class App(ABC):
             analysis, ai_error = self.ai.analyse_results(
                 criteria, stats, relaxation, comparables=comparables, on_attempt=on_attempt)
             result = self.logic.assess_result(criteria, stats, relaxation, analysis)
+            result["alternatives"] = []
+            if self.logic.needs_alternatives(result["label"]):
+                result["alternatives"] = self.logic.pick_alternatives(
+                    self._search_other_towns(criteria), criteria)
+                note = self.logic.alternatives_note(result["alternatives"])
+                if note:
+                    result["flags"].append(note)
             result["comparables"] = comparables
             result["listings"] = listings
             owner = username or self.current_user  # None = guest
@@ -145,6 +152,16 @@ class App(ABC):
         if save_error:
             response["save_error"] = f"This search was not saved to your past searches. {save_error}"
         return response
+
+    def _search_other_towns(self, criteria: dict) -> list[dict]:
+        """Search every other town with the same flat type, size, lease and budget.
+        logic_manager decides what to search and which towns to suggest."""
+        candidates = []
+        for town, town_criteria in self.logic.alternative_searches(criteria, self._vocabulary["towns"]).items():
+            stats = self.calculator.compute(self._recent.filter(SearchCriteria(town_criteria))).to_dict()
+            candidates.append({"town": town, "count": stats.get("count", 0),
+                               "median_price": (stats.get("price") or {}).get("median")})
+        return candidates
 
     def _save_for(self, owner: str, entry: dict) -> Optional[str]:
         """Save a signed-in user's search and link it to their account. Returns an error or None."""
