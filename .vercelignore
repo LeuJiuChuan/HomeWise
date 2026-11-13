@@ -17,8 +17,6 @@ ci-images
 *.tar.gz
 tests
 data/app.log
-data/results.json
-data/ai_cache.json
 data/ai_test_results.json
 Dockerfile
 docker_entrypoint.py

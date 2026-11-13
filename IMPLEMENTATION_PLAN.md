@@ -82,7 +82,7 @@ io_manager.prompt_query
 6. Build an entry containing `query_id`, `query`, `criteria` and `result`.
    `make_query_id` ignores case and repeated spaces; `upsert_result` replaces an
    existing entry for the same query instead of duplicating it.
-7. Save results to `results.json` and the cache to `ai_cache.json`. Display any
+7. Save results and the AI cache to the Supabase database. Display any
    save warnings, keep the updated results in memory, and return
    `("done", updated_results)` to the menu loop.
 

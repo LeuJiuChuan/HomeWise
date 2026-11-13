@@ -112,6 +112,7 @@ jobs:
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -184,5 +185,7 @@ jobs:
           BRANCH: ${{ github.ref_name }}
         run: |
           # Each branch owns a separate project's primary URL and Production env.
-          url=$(npx --yes vercel@latest deploy --yes --prod --env "GEMINI_API_KEY=$GEMINI_API_KEY")
+          url=$(npx --yes vercel@latest deploy --yes --prod \
+            --env "GEMINI_API_KEY=$GEMINI_API_KEY" \
+            --env "DATABASE_URL=$DATABASE_URL")
           echo "$BRANCH deployment: $url" >> "$GITHUB_STEP_SUMMARY"

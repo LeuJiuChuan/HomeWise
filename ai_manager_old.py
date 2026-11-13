@@ -23,7 +23,7 @@ from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Callable, Optional
 
 if TYPE_CHECKING:                       # only read by the editor / type checker, never at run time
-    from data_manager import JsonCacheStore
+    from data_manager import PostgresCacheStore
 
 
 CRITERION_NAMES = ["town", "flat_type", "storey", "floor_area", "lease", "price"]
@@ -373,7 +373,7 @@ class AIManager:
     """What main.py talks to. Owns the cache dict and both steps (composition);
     uses an AIClient and a cache store passed in from outside (association)."""
 
-    def __init__(self, client: AIClient, cache_store: "JsonCacheStore",
+    def __init__(self, client: AIClient, cache_store: "PostgresCacheStore",
                  sleep: Callable[[float], None] = time.sleep):
         self._cache_store = cache_store
         self._cache: dict = {}
