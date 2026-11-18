@@ -5,8 +5,9 @@ import tempfile
 import unittest
 
 from ai_manager import AIManager, FakeClient
-from data_manager import JsonCacheStore, JsonResultStore, SearchCriteria, Transaction
+from data_manager import SearchCriteria, Transaction
 from logic_manager import AssessmentContext, BudgetUnrealisticRule, LogicManager
+from tests.fake_db import fake_stores
 
 PARSE_REPLY = {"towns": ["BEDOK"], "flat_types": ["4 ROOM"], "min_storey": None, "max_storey": None,
                "min_area": None, "max_area": None, "min_lease_years": None, "min_price": None,
@@ -15,8 +16,7 @@ VOCAB = {"towns": ["BEDOK"], "flat_types": ["4 ROOM"], "storey_bands": []}
 
 
 def make_ai(replies, folder):
-    return AIManager(FakeClient(replies), JsonCacheStore(os.path.join(folder, "cache.json")),
-                     sleep=lambda seconds: None)
+    return AIManager(FakeClient(replies), fake_stores()[2], sleep=lambda seconds: None)
 
 
 class AIManagerTests(unittest.TestCase):
@@ -70,7 +70,7 @@ class DataTests(unittest.TestCase):
         self.assertIsNone(Transaction.from_csv_row({**self.ROW, "resale_price": "abc"}))
 
     def test_result_store_crud(self):
-        store = JsonResultStore(os.path.join(tempfile.mkdtemp(), "results.json"))
+        store = fake_stores()[1]
         store.load()
         entry = {"query_id": "q1", "query": "x", "criteria": {"towns": ["BEDOK"]}, "result": {"label": "Achievable"}}
         self.assertIsNone(store.save(entry))

@@ -1,6 +1,5 @@
 __pycache__/
 *.py[cod]
-data/ai_cache.json
 data/app.log
 .venv/
 venv/

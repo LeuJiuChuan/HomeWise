@@ -1,4 +1,4 @@
-"""Part 2 tests for data_manager classes (no API, files only in a temp folder).
+"""Part 2 tests for data_manager classes (no API; CSVs in a temp folder, a fake database for storage).
 
 Run all tests: python -m tests.test_scripts
 Run only these tests: python -m tests.test_data_manager
@@ -8,8 +8,9 @@ import csv
 import os
 import tempfile
 
-from data_manager import (CsvTransactionLoader, JsonCacheStore, JsonResultStore, RelaxationAnalyser,
+from data_manager import (CsvTransactionLoader, PostgresResultStore, RelaxationAnalyser,
                           ResultStore, SearchCriteria, StatsCalculator, Transaction)
+from tests.fake_db import FakeDb, connection
 
 ROW = {"month": "2025-01", "town": "bedok", "flat_type": "4 room", "block": "1", "street_name": "ST",
        "storey_range": "07 TO 09", "floor_area_sqm": "90", "flat_model": "A",
@@ -73,8 +74,8 @@ def test_relaxation_report():
 
 
 def test_result_store_crud():
-    path = os.path.join(tempfile.mkdtemp(), "results.json")
-    store: ResultStore = JsonResultStore(path)
+    db = FakeDb()
+    store: ResultStore = PostgresResultStore(connection(db))
     assert store.load() == ""
     entry = {"query_id": "q1", "query": "x", "criteria": {"towns": ["BEDOK"]}, "result": {"label": "Achievable"}}
     assert store.save(entry) is None
@@ -82,20 +83,11 @@ def test_result_store_crud():
     assert len(store.find(town="bedok", label="achiev")) == 1
     assert store.find(town="PUNGGOL") == []
     assert store.update_note("q1", " call agent ") is None
-    reloaded = JsonResultStore(path)
+    reloaded = PostgresResultStore(connection(db))   # a fresh run against the same database
     reloaded.load()
     assert reloaded.get_all()[0]["note"] == "call agent"
     assert reloaded.delete("missing") is not None
     assert reloaded.delete("q1") is None and reloaded.get_all() == []
-
-
-def test_corrupt_json_is_set_aside():
-    path = os.path.join(tempfile.mkdtemp(), "ai_cache.json")
-    with open(path, "w", encoding="utf-8") as file:
-        file.write("{not json")
-    cache, warning = JsonCacheStore(path).load()
-    assert cache == {} and "set aside" in warning
-    assert os.path.exists(path + ".corrupt")
 
 
 def test_query_id_ignores_case_and_spacing():
